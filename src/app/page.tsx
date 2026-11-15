@@ -19,6 +19,7 @@ import {
   Lock,
   Share2
 } from "lucide-react";
+import GoogleEarthBanner from "@/components/GoogleEarthBanner";
 
 interface Comment {
   id: string;
@@ -332,29 +333,8 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* Newspaper Masthead with Continuously Scrolling World Map Background */}
-        <div className="border-t border-slate-800/80 py-8 bg-[#080c16] relative overflow-hidden">
-          
-          {/* Panoramic Scrolling World Map Layer with 50%-60% Opacity */}
-          <div className="absolute inset-0 pointer-events-none opacity-50 contrast-125 animate-map-scroll mix-blend-screen" />
-          
-          {/* Subtle Dark Gradient Overlay for optimal readability */}
-          <div className="absolute inset-0 pointer-events-none bg-gradient-to-r from-[#080c16]/90 via-[#080c16]/50 to-[#080c16]/90" />
-
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-20 flex flex-col items-center sm:items-start">
-            <Link href="/" className="group inline-flex items-baseline gap-2">
-              <span className="text-3xl sm:text-4xl font-black tracking-tight text-white font-serif drop-shadow-md">
-                CHEF MIZAN <span className="text-rose-500">.</span>
-              </span>
-              <span className="text-xs uppercase tracking-widest text-slate-300 font-mono font-bold bg-slate-950/70 px-2 py-0.5 rounded border border-slate-800">
-                THE BORDERS UNFOLDED
-              </span>
-            </Link>
-            <p className="text-xs text-slate-300 mt-1.5 font-medium drop-shadow-sm">
-              Investigative Geopolitics • Border Anomalies • Sovereign History • Global Reports
-            </p>
-          </div>
-        </div>
+        {/* Google Earth Pro 3D Satellite Panoramic Masthead with Tactical Pins */}
+        <GoogleEarthBanner />
 
         {/* Categories Bar Navigation */}
         <div className="border-t border-slate-800 bg-[#0b1120]">
