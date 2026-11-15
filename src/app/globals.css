@@ -86,5 +86,107 @@ body {
   animation: radarSweep 8s ease-in-out infinite;
 }
 
+/* B-2 Spirit Stealth Bomber High-Altitude Flight */
+@keyframes b2Cruise {
+  0% {
+    transform: translate3d(-100px, 0, 0);
+  }
+  100% {
+    transform: translate3d(550px, -45px, 0);
+  }
+}
+
+.animate-b2-bomber {
+  animation: b2Cruise 34s linear infinite;
+  will-change: transform;
+}
+
+/* F-35 Tactical Strike Run */
+@keyframes f35StrikeRun {
+  0% {
+    transform: translate3d(-80px, 0, 0);
+  }
+  48% {
+    transform: translate3d(180px, -15px, 0);
+  }
+  100% {
+    transform: translate3d(480px, -35px, 0);
+  }
+}
+
+.animate-f35-strike {
+  animation: f35StrikeRun 22s cubic-bezier(0.2, 0.8, 0.4, 1) infinite;
+  will-change: transform;
+}
+
+/* Missile Laser / Kinetic Streak */
+@keyframes missileStreak {
+  0%, 46% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(28deg) scaleX(0);
+  }
+  48% {
+    opacity: 1;
+    transform: translate3d(20px, 12px, 0) rotate(28deg) scaleX(1);
+  }
+  53% {
+    opacity: 1;
+    transform: translate3d(65px, 40px, 0) rotate(28deg) scaleX(0.8);
+  }
+  56%, 100% {
+    opacity: 0;
+    transform: translate3d(85px, 52px, 0) rotate(28deg) scaleX(0);
+  }
+}
+
+.animate-missile-streak {
+  animation: missileStreak 22s ease-out infinite;
+  transform-origin: left center;
+}
+
+/* Tactical Strike Impact Explosion Flash */
+@keyframes strikeImpact {
+  0%, 51% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  53% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  58% {
+    opacity: 0.8;
+    transform: scale(2.2);
+  }
+  64%, 100% {
+    opacity: 0;
+    transform: scale(2.8);
+  }
+}
+
+.animate-strike-explosion {
+  animation: strikeImpact 22s ease-out infinite;
+}
+
+
+/* Nautical Maritime Vessel Cruising */
+@keyframes vesselSlowSteam {
+  0% {
+    transform: translate3d(-20px, 0, 0);
+  }
+  50% {
+    transform: translate3d(40px, -8px, 0);
+  }
+  100% {
+    transform: translate3d(100px, 0, 0);
+  }
+}
+
+.animate-vessel-steam {
+  animation: vesselSlowSteam 38s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+
 
 

@@ -10,9 +10,16 @@ interface LocationPin {
   y: number; // percentage (scaled vertically across banner)
   dotColor: string;
   pulseColor: string;
+  isCombatAlert?: boolean;
 }
 
 const GLOBAL_PINS: LocationPin[] = [
+  // Active Flashpoints (Gaza, Israel, Iran, Russia-Ukraine)
+  { id: "gaza-levant", name: "Gaza-Levant Combat Zone", x: 59.2, y: 46, dotColor: "bg-rose-500", pulseColor: "bg-rose-600", isCombatAlert: true },
+  { id: "iran-tehran", name: "Iran Strategic Corridor", x: 64.2, y: 44, dotColor: "bg-red-500", pulseColor: "bg-red-600", isCombatAlert: true },
+  { id: "ukraine-russia", name: "Russia-Ukraine War Front", x: 60.1, y: 28, dotColor: "bg-rose-600", pulseColor: "bg-rose-500", isCombatAlert: true },
+  { id: "crimea-blacksea", name: "Black Sea Military Zone", x: 59.6, y: 32, dotColor: "bg-red-500", pulseColor: "bg-red-600", isCombatAlert: true },
+
   // Americas & Pacific
   { id: "bering", name: "Bering Strait", x: 3.3, y: 22, dotColor: "bg-rose-500", pulseColor: "bg-rose-400" },
   { id: "alaska", name: "Alaska Arctic", x: 7.5, y: 18, dotColor: "bg-cyan-400", pulseColor: "bg-cyan-300" },
@@ -20,14 +27,13 @@ const GLOBAL_PINS: LocationPin[] = [
   { id: "panama", name: "Panama Canal", x: 28.0, y: 62, dotColor: "bg-amber-400", pulseColor: "bg-amber-300" },
   { id: "amazon", name: "Amazon Basin", x: 32.7, y: 72, dotColor: "bg-emerald-400", pulseColor: "bg-emerald-300" },
 
-  // Atlantic & Europe
+  // Europe & NATO Eastern Flank
   { id: "gibraltar", name: "Gibraltar Strait", x: 48.6, y: 44, dotColor: "bg-rose-500", pulseColor: "bg-rose-400" },
   { id: "london", name: "London / GMT 0°", x: 50.0, y: 30, dotColor: "bg-blue-400", pulseColor: "bg-blue-300" },
-  { id: "suwalki", name: "Suwalki Gap", x: 56.4, y: 28, dotColor: "bg-rose-600", pulseColor: "bg-rose-500" },
+  { id: "suwalki", name: "Suwalki Gap", x: 56.4, y: 26, dotColor: "bg-rose-600", pulseColor: "bg-rose-500", isCombatAlert: true },
 
-  // Middle East & Africa
+  // Middle East & Africa Strategic Gateways
   { id: "suez", name: "Suez Canal", x: 58.8, y: 48, dotColor: "bg-amber-400", pulseColor: "bg-amber-300" },
-  { id: "moscow", name: "Moscow", x: 60.3, y: 24, dotColor: "bg-rose-500", pulseColor: "bg-rose-400" },
   { id: "babalmandeb", name: "Bab-el-Mandeb", x: 61.9, y: 62, dotColor: "bg-rose-500", pulseColor: "bg-rose-400" },
   { id: "hormuz", name: "Strait of Hormuz", x: 65.5, y: 50, dotColor: "bg-amber-500", pulseColor: "bg-amber-400" },
   { id: "capetown", name: "Cape of Good Hope", x: 55.1, y: 84, dotColor: "bg-emerald-500", pulseColor: "bg-emerald-400" },
@@ -43,7 +49,7 @@ const GLOBAL_PINS: LocationPin[] = [
   { id: "dmz", name: "Korean DMZ 38°N", x: 85.3, y: 38, dotColor: "bg-rose-600", pulseColor: "bg-rose-500" },
   { id: "tokyo", name: "Tokyo", x: 88.9, y: 42, dotColor: "bg-cyan-400", pulseColor: "bg-cyan-300" },
 
-  // Oceania
+  // Oceania & Pacific
   { id: "sydney", name: "Sydney", x: 91.9, y: 84, dotColor: "bg-emerald-400", pulseColor: "bg-emerald-300" },
   { id: "mariana", name: "Mariana Trench", x: 93.5, y: 60, dotColor: "bg-blue-400", pulseColor: "bg-blue-300" },
 ];
@@ -74,7 +80,135 @@ export default function GoogleEarthBanner() {
         ))}
       </div>
 
-      {/* Pure Radar Pins Across the Globe (No Text Boxes) */}
+      {/* =========================================================================
+          MARITIME FLEET: Cargo Ships & Naval Vessels Cruising Strategic Oceans
+          ========================================================================= */}
+      
+      {/* Ship 1: Persian Gulf / Strait of Hormuz Naval Tanker */}
+      <div 
+        className="absolute animate-vessel-steam flex items-center pointer-events-none" 
+        style={{ left: "64.8%", top: "51%" }}
+        title="Naval Tanker - Strait of Hormuz"
+      >
+        <div className="w-5 h-[1.5px] bg-gradient-to-l from-emerald-300/60 via-emerald-400/20 to-transparent -mr-0.5 rounded-full" />
+        <div className="relative">
+          <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-emerald-300 drop-shadow-[0_0_6px_#34d399] rotate-45">
+            <path d="M2 13c1.5 2 4 3 8 3s6.5-1 8-3l4-2-4-2c-1.5-2-4-3-8-3s-6.5 1-8 3L2 13z"/>
+          </svg>
+          <span className="w-1 h-1 rounded-full bg-white absolute top-1 left-1.5 animate-pulse" />
+        </div>
+      </div>
+
+      {/* Ship 2: Red Sea / Bab-el-Mandeb Chokepoint */}
+      <div 
+        className="absolute animate-vessel-steam flex items-center pointer-events-none" 
+        style={{ left: "61.2%", top: "63%", animationDelay: "-8s" }}
+        title="Cargo Vessel - Bab-el-Mandeb"
+      >
+        <div className="w-6 h-[1.5px] bg-gradient-to-l from-cyan-300/60 via-cyan-400/20 to-transparent -mr-0.5 rounded-full" />
+        <div className="relative">
+          <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-cyan-300 drop-shadow-[0_0_6px_#38bdf8] -rotate-45">
+            <path d="M2 13c1.5 2 4 3 8 3s6.5-1 8-3l4-2-4-2c-1.5-2-4-3-8-3s-6.5 1-8 3L2 13z"/>
+          </svg>
+          <span className="w-1 h-1 rounded-full bg-white absolute top-1 left-1.5 animate-pulse" />
+        </div>
+      </div>
+
+      {/* Ship 3: Strait of Malacca Trade Highway */}
+      <div 
+        className="absolute animate-vessel-steam flex items-center pointer-events-none" 
+        style={{ left: "77.8%", top: "69%", animationDelay: "-14s" }}
+        title="Container Carrier - Strait of Malacca"
+      >
+        <div className="w-6 h-[1.5px] bg-gradient-to-l from-emerald-300/60 via-emerald-400/20 to-transparent -mr-0.5 rounded-full" />
+        <div className="relative">
+          <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-emerald-300 drop-shadow-[0_0_6px_#34d399] rotate-12">
+            <path d="M2 13c1.5 2 4 3 8 3s6.5-1 8-3l4-2-4-2c-1.5-2-4-3-8-3s-6.5 1-8 3L2 13z"/>
+          </svg>
+          <span className="w-1 h-1 rounded-full bg-white absolute top-1 left-1.5 animate-pulse" />
+        </div>
+      </div>
+
+      {/* Ship 4: North Atlantic Maritime Route */}
+      <div 
+        className="absolute animate-vessel-steam flex items-center pointer-events-none" 
+        style={{ left: "41.5%", top: "37%", animationDelay: "-20s" }}
+        title="Maritime Vessel - Atlantic Highway"
+      >
+        <div className="w-7 h-[1.5px] bg-gradient-to-l from-cyan-300/60 via-cyan-400/20 to-transparent -mr-0.5 rounded-full" />
+        <div className="relative">
+          <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-cyan-300 drop-shadow-[0_0_6px_#38bdf8] rotate-75">
+            <path d="M2 13c1.5 2 4 3 8 3s6.5-1 8-3l4-2-4-2c-1.5-2-4-3-8-3s-6.5 1-8 3L2 13z"/>
+          </svg>
+          <span className="w-1 h-1 rounded-full bg-white absolute top-1 left-1.5 animate-pulse" />
+        </div>
+      </div>
+
+      {/* =========================================================================
+          AIR COMBAT & PRECISION STRIKE: F-35 & B-2 SPIRIT BOMBER
+          Gaza / Israel / Iran & Russia-Ukraine Active Tension Visuals
+          ========================================================================= */}
+
+      {/* B-2 SPIRIT STEALTH BOMBER: High-Altitude Silent Cruise over Eastern Europe / Russia */}
+      <div 
+        className="absolute animate-b2-bomber flex items-center pointer-events-none z-20"
+        style={{ left: "54%", top: "25%" }}
+        title="B-2 Spirit Stealth Bomber Patrol"
+      >
+        <div className="w-12 h-[1px] bg-gradient-to-l from-cyan-300/60 via-cyan-400/20 to-transparent -mr-1" />
+        <div className="relative">
+          {/* B-2 Iconic Flying Wing SVG */}
+          <svg viewBox="0 0 40 20" className="w-7 h-4 fill-slate-900 stroke-cyan-400/80 drop-shadow-[0_0_8px_#22d3ee]">
+            <path d="M20 1L2 14l5 2 4-2 4 2 5-2 5 2 4-2 5 2L20 1z" strokeWidth="0.8"/>
+          </svg>
+          {/* Radar Cloak Beacon */}
+          <span className="w-1.5 h-1.5 rounded-full bg-cyan-300 animate-ping absolute top-1.5 left-3" />
+        </div>
+      </div>
+
+      {/* F-35 LIGHTNING II: Tactical Strike Run over Middle East (Gaza / Israel / Iran) */}
+      <div 
+        className="absolute animate-f35-strike flex items-center pointer-events-none z-20"
+        style={{ left: "55%", top: "42%" }}
+        title="F-35 Lightning II Strike Run"
+      >
+        {/* Supersonic Jet Contrail */}
+        <div className="w-14 h-[1.5px] bg-gradient-to-l from-amber-400 via-rose-500/50 to-transparent -mr-1" />
+        
+        <div className="relative">
+          {/* F-35 Fighter Jet SVG */}
+          <svg viewBox="0 0 24 24" className="w-5 h-5 fill-slate-900 stroke-amber-400 drop-shadow-[0_0_10px_#f59e0b] rotate-90">
+            <path d="M12 1l-2.5 8.5H3.5l-1 2.5 6 1.5.5 8 3 1.5 3-1.5.5-8 6-1.5-1-2.5h-6L12 1z" strokeWidth="0.8"/>
+          </svg>
+          <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping absolute -top-0.5 right-1" />
+
+          {/* Missile Launch Streak firing towards target zone */}
+          <div className="absolute top-2 left-3 w-16 h-[2px] bg-gradient-to-r from-amber-300 via-rose-500 to-transparent animate-missile-streak pointer-events-none shadow-[0_0_8px_#f43f5e]" />
+        </div>
+      </div>
+
+      {/* Middle East Strike Impact & Flash Explosion Effect (Gaza / Levant / Iran) */}
+      <div 
+        className="absolute pointer-events-none z-10"
+        style={{ left: "59.8%", top: "46.5%" }}
+      >
+        {/* Kinetic Strike Flash */}
+        <span className="absolute -top-3 -left-3 w-6 h-6 rounded-full bg-rose-500/40 animate-strike-explosion blur-sm" />
+        <span className="absolute -top-1.5 -left-1.5 w-3 h-3 rounded-full bg-amber-400/80 animate-strike-explosion" />
+      </div>
+
+      {/* Russia - Ukraine Front Active Conflict Pulsing Combat Rings */}
+      <div 
+        className="absolute pointer-events-none z-10"
+        style={{ left: "60.1%", top: "28%" }}
+      >
+        <span className="absolute -top-3 -left-3 w-6 h-6 rounded-full bg-rose-600/30 animate-ping" />
+        <span className="absolute -top-2 -left-2 w-4 h-4 rounded-full border border-rose-500/80 animate-pulse" />
+      </div>
+
+      {/* =========================================================================
+          GLOBAL RADAR NODES: Pulsing Geopolitical Hotspots across the Globe
+          ========================================================================= */}
       {GLOBAL_PINS.map((pin) => (
         <div
           key={`${keyPrefix}-${pin.id}`}
