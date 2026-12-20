@@ -609,10 +609,10 @@ export default function HomePage() {
               <span>Chef Mizan Digital Tools Hub</span>
             </div>
             <h2 className="text-2xl font-bold text-white font-serif">
-              Free Online Web Utilities & Downloadable Digital Kits
+              Online & Downloadable Digital Tools
             </h2>
             <p className="text-sm text-slate-400 mt-2 leading-relaxed">
-              Compress images in your browser, grab HD YouTube thumbnails, generate custom QR codes, format JSON, or download creator templates, prompt packs, and software tools.
+              Explore curated online web utilities and downloadable digital tools, software, templates, and creator resources published by Chef Mizan.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3 flex-shrink-0">

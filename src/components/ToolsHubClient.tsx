@@ -14,7 +14,6 @@ import {
   Globe,
   Layers,
   Tag,
-  UploadCloud,
   Share2,
   Check,
   ShoppingBag,
@@ -141,16 +140,6 @@ export default function ToolsHubClient() {
               Digital Tools Hub
             </span>
           </div>
-
-          <div className="flex items-center gap-2.5">
-            <Link
-              href="/dashboard?tab=tools"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200 hover:text-white transition"
-            >
-              <UploadCloud className="w-3.5 h-3.5 text-rose-400" />
-              <span>Upload Tool</span>
-            </Link>
-          </div>
         </div>
       </header>
 
@@ -274,7 +263,17 @@ export default function ToolsHubClient() {
 
         {/* Tools Grid */}
         <section className="py-8">
-          {filteredTools.length === 0 ? (
+          {tools.length === 0 ? (
+            <div className="bg-slate-900/60 border border-slate-800 rounded-3xl p-12 text-center">
+              <div className="w-12 h-12 rounded-2xl bg-slate-950 border border-slate-800 text-rose-400 flex items-center justify-center mx-auto mb-3">
+                <Wrench className="w-6 h-6" />
+              </div>
+              <p className="text-base font-bold text-white">No Digital Tools Published Yet</p>
+              <p className="text-xs text-slate-400 mt-1.5 max-w-md mx-auto">
+                New online utilities and downloadable digital tools will appear here soon. Check back shortly!
+              </p>
+            </div>
+          ) : filteredTools.length === 0 ? (
             <div className="bg-slate-900/60 border border-slate-800 rounded-3xl p-12 text-center">
               <p className="text-base font-bold text-white">No tools matched your filters</p>
               <p className="text-xs text-slate-400 mt-1">
@@ -636,9 +635,6 @@ export default function ToolsHubClient() {
           <div className="flex items-center gap-4">
             <Link href="/" className="hover:text-white transition">
               Home
-            </Link>
-            <Link href="/dashboard?tab=tools" className="hover:text-rose-400 transition">
-              Upload / Manage Tools
             </Link>
           </div>
         </div>
