@@ -1,0 +1,52 @@
+# 50+ AI Research, Writing & Productivity Prompt Pack
+Version: 2.0 | Curated by Chef Mizan Digital Tools (chefmizan.cyou/tools)
+
+====================================================================
+SECTION A: DEEP RESEARCH & FACT CHECKING
+====================================================================
+1. Timeline Builder:
+"Create a chronological timeline of [TOPIC] from [START YEAR] to [END YEAR]. For each date, include the exact event, key figures involved, and primary historical source or treaty name."
+
+2. Two-Sided Geopolitical Brief:
+"Summarize [EVENT/BORDER DISPUTE] from both perspectives neutrally. List historical claims, legal treaties cited, current administrative status, and open controversies."
+
+3. Complex Concept Simplifier:
+"Explain [COMPLEX TOPIC] in 3 levels: (1) a 2-sentence summary for a 12-year-old, (2) a clear 200-word article intro, and (3) key technical terms with definitions."
+
+====================================================================
+SECTION B: CONTENT CREATION & SEO
+====================================================================
+4. High-CTR Title Brainstormer:
+"Generate 12 YouTube/Blog titles for a piece about [TOPIC]. Keep each under 58 characters. Mix curiosity-gap, mystery, and documentary tones. Avoid generic clickbait."
+
+5. SEO Article Blueprint:
+"Build a complete SEO outline for '[KEYWORD]' targeting [AUDIENCE]. Include H1, H2/H3 structure, 5 FAQ questions people actually search, and a 155-character meta description."
+
+6. Viral Hook Rewriter:
+"Rewrite this opening paragraph in 5 different styles (documentary mystery, bold stat, story-first, question hook, contrast hook) to maximize 3-second retention: [PASTE TEXT]"
+
+====================================================================
+SECTION C: CODING & WEB AUTOMATION
+====================================================================
+7. Bug Root-Cause Analyzer:
+"Here is my error log and code snippet. Identify the exact root cause, explain why it happens in 2 sentences, and provide the minimal safe fix: [PASTE CODE & ERROR]"
+
+8. Landing Page Copy Auditor:
+"Audit this landing page copy for clarity, trust, and conversion. Rewrite weak headlines and suggest 3 concrete UX improvements: [PASTE COPY]"
+
+9. Regex & Data Cleaner:
+"Write a clean JavaScript/Python function to parse [INPUT FORMAT] into [OUTPUT FORMAT], including edge-case handling and 3 unit tests."
+
+====================================================================
+SECTION D: DAILY PRODUCTIVITY & BUSINESS
+====================================================================
+10. Meeting / Video Notes to Action Plan:
+"Turn these raw notes into: (1) Executive summary (3 bullets), (2) Action items with owners and priority, and (3) Open questions to resolve: [PASTE NOTES]"
+
+11. Digital Product Idea Validator:
+"I want to create a digital tool/template for [NICHE]. List the top 5 painful problems in this niche, suggest 3 downloadable tool ideas, and outline a free vs. pro tier."
+
+12. Weekly Content Calendar:
+"Build a 7-day content schedule for [NICHE] across YouTube Shorts, Facebook, and Blog posts—repurposing 1 core deep-dive topic into 7 formats."
+
+More free online & downloadable tools at https://chefmizan.cyou/tools

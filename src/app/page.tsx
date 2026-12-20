@@ -17,7 +17,9 @@ import {
   Check,
   ShieldCheck,
   Lock,
-  Share2
+  Share2,
+  Wrench,
+  Download
 } from "lucide-react";
 import GoogleEarthBanner from "@/components/GoogleEarthBanner";
 
@@ -354,6 +356,13 @@ export default function HomePage() {
                     {cat}
                   </button>
                 ))}
+                <Link
+                  href="/tools"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg whitespace-nowrap text-xs sm:text-sm font-bold bg-slate-900 border border-slate-700 text-rose-400 hover:bg-rose-600 hover:border-rose-600 hover:text-white transition-all"
+                >
+                  <Wrench className="w-3.5 h-3.5" />
+                  Digital Tools
+                </Link>
               </nav>
 
               <div className="hidden md:flex items-center pl-4 border-l border-slate-800 text-slate-400">
@@ -591,6 +600,32 @@ export default function HomePage() {
             ))}
           </div>
         </section>
+
+        {/* Digital Tools Hub Spotlight (Online + Downloadable) */}
+        <section className="mt-12 bg-[#0f172a] border border-slate-800 rounded-3xl p-6 sm:p-8 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+          <div className="max-w-2xl">
+            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-rose-400 mb-2">
+              <Wrench className="w-4 h-4" />
+              <span>Chef Mizan Digital Tools Hub</span>
+            </div>
+            <h2 className="text-2xl font-bold text-white font-serif">
+              Free Online Web Utilities & Downloadable Digital Kits
+            </h2>
+            <p className="text-sm text-slate-400 mt-2 leading-relaxed">
+              Compress images in your browser, grab HD YouTube thumbnails, generate custom QR codes, format JSON, or download creator templates, prompt packs, and software tools.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 flex-shrink-0">
+            <Link
+              href="/tools"
+              className="px-5 py-3 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-sm font-bold inline-flex items-center gap-2 transition shadow-lg shadow-rose-950/40"
+            >
+              <Download className="w-4 h-4" />
+              Explore All Digital Tools
+              <ChevronRight className="w-4 h-4" />
+            </Link>
+          </div>
+        </section>
       </main>
 
       {/* Admin Login Modal (Unlocked only by PIN) */}
@@ -824,6 +859,7 @@ export default function HomePage() {
               <li><a href="#" className="hover:text-rose-400">Border Anomalies</a></li>
               <li><a href="#" className="hover:text-rose-400">Geopolitical Treaties</a></li>
               <li><a href="#" className="hover:text-rose-400">Investigative Shorts</a></li>
+              <li><Link href="/tools" className="text-rose-400 hover:text-white font-semibold">Digital Tools Hub</Link></li>
             </ul>
           </div>
           <div>

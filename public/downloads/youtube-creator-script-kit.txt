@@ -1,0 +1,49 @@
+# YouTube Documentary & Shorts Creator Kit (Chef Mizan Edition)
+Version: 1.2 | Format: Ready-to-Use Script & SEO Template
+
+====================================================================
+1. HIGH-RETENTION 60-SECOND SHORTS SCRIPT STRUCTURE
+====================================================================
+[00:00 - 00:03] THE VISUAL HOOK (Pattern Interrupt)
+- Start with the strangest fact or conflict immediately. No "Hey guys, welcome back."
+- Example: "There is a Spanish town completely trapped inside France—because of a 1-word loophole from 1659."
+
+[00:03 - 00:15] THE SETUP & STAKES
+- Show map zoom / satellite location / exact date.
+- Explain why this shouldn't exist or why it matters today.
+
+[00:15 - 00:45] THE TWIST / DEEP REVEAL
+- Break down 2-3 punchy visual beats (change visuals every 2.5–3 seconds).
+- Use contrast: "Everyone assumed X... until negotiators noticed Y."
+
+[00:45 - 00:58] THE PAYOFF + LOOP ENDING
+- Connect the ending sentence smoothly back to the opening hook for re-watches.
+- Add a curiosity question for comments: "Would you live across two countries in one house?"
+
+====================================================================
+2. LONG-FORM DOCUMENTARY OUTLINE (8-12 MINUTES)
+====================================================================
+- Chapter 1 (0:00-1:00): Cold Open + Stakes + Map Reveal
+- Chapter 2 (1:00-3:30): Historical Backstory (Treaty / Origin)
+- Chapter 3 (3:30-6:30): Modern Reality on the Ground (Laws, Residents, Daily Life)
+- Chapter 4 (6:30-9:00): Geopolitical Consequences & Hidden Anomalies
+- Chapter 5 (9:00-End): Summary Insight + Next Recommended Video Bridge
+
+====================================================================
+3. TITLE & THUMBNAIL FORMULA CHECKLIST
+====================================================================
+[ ] Title under 58 characters (no truncation on mobile)
+[ ] Clear curiosity gap without clickbait lies
+[ ] Thumbnail has max 3 visual elements (Map/Subject + Contrast + 2-3 words max)
+[ ] First 2 lines of description contain primary keyword + channel link
+[ ] Pinned comment asks an engaging debate question
+
+====================================================================
+4. PRE-PUBLISH SEO CHECKLIST
+====================================================================
+- Primary Keyword in: Title, First 120 chars of description, Spoken in first 15s
+- Chapters (Timestamps) added starting with 00:00
+- Custom Thumbnail tested in dark & light mode at 160px width
+- End screen & 2 info cards linked to related playlist
+
+Created for chefmizan.cyou/tools — Free to use & customize.
