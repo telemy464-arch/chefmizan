@@ -19,9 +19,10 @@ import {
   Lock,
   Share2,
   Wrench,
-  Download
+  Newspaper
 } from "lucide-react";
 import GoogleEarthBanner from "@/components/GoogleEarthBanner";
+import ToolsHubClient from "@/components/ToolsHubClient";
 
 interface Comment {
   id: string;
@@ -125,20 +126,12 @@ However, Spanish negotiators discovered a historic technicality: during ancient 
   }
 ];
 
-const CATEGORIES = [
-  "Latest",
-  "Border Anomalies",
-  "Geopolitics",
-  "Global News",
-  "Historical Treaties",
-  "Videos & Shorts",
-  "Technology",
-  "Investigations"
-];
+const CATEGORIES = ["Tools", "News"] as const;
+type MainCategory = (typeof CATEGORIES)[number];
 
 export default function HomePage() {
   const [articles, setArticles] = useState<Article[]>(INITIAL_ARTICLES);
-  const [selectedCategory, setSelectedCategory] = useState("Latest");
+  const [selectedCategory, setSelectedCategory] = useState<MainCategory>("Tools");
   const [activeArticle, setActiveArticle] = useState<Article | null>(null);
   const [likedArticles, setLikedArticles] = useState<{ [key: string]: boolean }>({});
   const [commentInputs, setCommentInputs] = useState<{ [key: string]: string }>({});
@@ -264,9 +257,7 @@ export default function HomePage() {
     localStorage.setItem("portal_articles", JSON.stringify(updated));
   };
 
-  const filteredArticles = selectedCategory === "Latest"
-    ? articles
-    : articles.filter(a => a.category === selectedCategory);
+  const filteredArticles = articles;
 
   const leadArticle = articles.find(a => a.isLead) || articles[0];
   const sideArticles = articles.filter(a => a.id !== leadArticle.id).slice(0, 3);
@@ -338,31 +329,29 @@ export default function HomePage() {
         {/* Google Earth Pro 3D Satellite Panoramic Masthead with Tactical Pins */}
         <GoogleEarthBanner />
 
-        {/* Categories Bar Navigation */}
+        {/* Categories Bar Navigation (Strictly 2 Categories: Tools & News) */}
         <div className="border-t border-slate-800 bg-[#0b1120]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex items-center justify-between">
-              <nav className="flex items-center space-x-1 sm:space-x-2 overflow-x-auto py-2.5 scrollbar-none text-sm font-medium">
+              <nav className="flex items-center space-x-2 py-2.5 text-sm font-medium">
                 {CATEGORIES.map(cat => (
                   <button
                     key={cat}
                     onClick={() => setSelectedCategory(cat)}
-                    className={`px-3 py-1.5 rounded-lg whitespace-nowrap transition-all text-xs sm:text-sm ${
+                    className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg whitespace-nowrap transition-all text-xs sm:text-sm ${
                       selectedCategory === cat
                         ? "bg-rose-600 text-white font-bold shadow-md shadow-rose-900/30"
                         : "text-slate-300 hover:text-white hover:bg-slate-800/60"
                     }`}
                   >
+                    {cat === "Tools" ? (
+                      <Wrench className="w-3.5 h-3.5" />
+                    ) : (
+                      <Newspaper className="w-3.5 h-3.5" />
+                    )}
                     {cat}
                   </button>
                 ))}
-                <Link
-                  href="/tools"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg whitespace-nowrap text-xs sm:text-sm font-bold bg-slate-900 border border-slate-700 text-rose-400 hover:bg-rose-600 hover:border-rose-600 hover:text-white transition-all"
-                >
-                  <Wrench className="w-3.5 h-3.5" />
-                  Digital Tools
-                </Link>
               </nav>
 
               <div className="hidden md:flex items-center pl-4 border-l border-slate-800 text-slate-400">
@@ -373,8 +362,8 @@ export default function HomePage() {
         </div>
       </header>
 
-      {/* Breaking News Ribbon */}
-      {breakingNews.length > 0 && (
+      {/* Breaking News Ribbon (Shown in News Category) */}
+      {selectedCategory === "News" && breakingNews.length > 0 && (
         <div className="bg-gradient-to-r from-rose-950/70 via-slate-900 to-slate-900 border-b border-rose-900/40">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center gap-3 text-xs sm:text-sm">
             <span className="bg-rose-600 text-white font-black px-2.5 py-0.5 rounded text-[11px] tracking-wider uppercase flex items-center gap-1 shadow-sm">
@@ -389,9 +378,12 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* Main Newspaper Grid */}
+      {/* Main Content Area: Tools (Default) or News */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        
+        {selectedCategory === "Tools" ? (
+          <ToolsHubClient embedded />
+        ) : (
+          <>
         {/* Hero Section */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 pb-10 border-b border-slate-800">
           
@@ -600,32 +592,8 @@ export default function HomePage() {
             ))}
           </div>
         </section>
-
-        {/* Digital Tools Hub Spotlight (Online + Downloadable) */}
-        <section className="mt-12 bg-[#0f172a] border border-slate-800 rounded-3xl p-6 sm:p-8 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
-          <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-rose-400 mb-2">
-              <Wrench className="w-4 h-4" />
-              <span>Chef Mizan Digital Tools Hub</span>
-            </div>
-            <h2 className="text-2xl font-bold text-white font-serif">
-              Online & Downloadable Digital Tools
-            </h2>
-            <p className="text-sm text-slate-400 mt-2 leading-relaxed">
-              Explore curated online web utilities and downloadable digital tools, software, templates, and creator resources published by Chef Mizan.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3 flex-shrink-0">
-            <Link
-              href="/tools"
-              className="px-5 py-3 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-sm font-bold inline-flex items-center gap-2 transition shadow-lg shadow-rose-950/40"
-            >
-              <Download className="w-4 h-4" />
-              Explore All Digital Tools
-              <ChevronRight className="w-4 h-4" />
-            </Link>
-          </div>
-        </section>
+          </>
+        )}
       </main>
 
       {/* Admin Login Modal (Unlocked only by PIN) */}
@@ -856,10 +824,30 @@ export default function HomePage() {
           <div>
             <h4 className="text-white font-semibold mb-3">Categories</h4>
             <ul className="space-y-2">
-              <li><a href="#" className="hover:text-rose-400">Border Anomalies</a></li>
-              <li><a href="#" className="hover:text-rose-400">Geopolitical Treaties</a></li>
-              <li><a href="#" className="hover:text-rose-400">Investigative Shorts</a></li>
-              <li><Link href="/tools" className="text-rose-400 hover:text-white font-semibold">Digital Tools Hub</Link></li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory("Tools");
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  className="hover:text-rose-400 transition"
+                >
+                  Tools
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory("News");
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  className="hover:text-rose-400 transition"
+                >
+                  News
+                </button>
+              </li>
             </ul>
           </div>
           <div>

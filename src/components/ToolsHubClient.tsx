@@ -30,7 +30,7 @@ import {
 } from "@/data/tools";
 import OnlineToolRunner, { getOnlineToolIcon } from "@/components/OnlineToolRunner";
 
-export default function ToolsHubClient() {
+export default function ToolsHubClient({ embedded = false }: { embedded?: boolean }) {
   const [tools, setTools] = useState<DigitalTool[]>(INITIAL_DIGITAL_TOOLS);
   const [searchQuery, setSearchQuery] = useState("");
   const [modeFilter, setModeFilter] = useState<"all" | "online" | "download">("all");
@@ -122,29 +122,43 @@ export default function ToolsHubClient() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0b1120] text-slate-100 flex flex-col selection:bg-rose-600 selection:text-white">
-      {/* Top Navigation */}
-      <header className="border-b border-slate-800 bg-[#090e1a]/95 backdrop-blur-md sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-300 hover:text-white transition"
-            >
-              <ArrowLeft className="w-4 h-4 text-rose-500" />
-              <span>News Portal</span>
-            </Link>
-            <span className="text-slate-700">/</span>
-            <span className="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
-              <Wrench className="w-4 h-4 text-rose-500" />
-              Digital Tools Hub
-            </span>
+    <div
+      className={
+        embedded
+          ? "text-slate-100"
+          : "min-h-screen bg-[#0b1120] text-slate-100 flex flex-col selection:bg-rose-600 selection:text-white"
+      }
+    >
+      {/* Top Navigation (only on standalone /tools route) */}
+      {!embedded && (
+        <header className="border-b border-slate-800 bg-[#090e1a]/95 backdrop-blur-md sticky top-0 z-40">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <Link
+                href="/"
+                className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-300 hover:text-white transition"
+              >
+                <ArrowLeft className="w-4 h-4 text-rose-500" />
+                <span>Home</span>
+              </Link>
+              <span className="text-slate-700">/</span>
+              <span className="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
+                <Wrench className="w-4 h-4 text-rose-500" />
+                Digital Tools Hub
+              </span>
+            </div>
           </div>
-        </div>
-      </header>
+        </header>
+      )}
 
       {/* Main Content */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+      <div
+        className={
+          embedded
+            ? "w-full"
+            : "flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12"
+        }
+      >
         {/* Editorial Hero Header */}
         <section className="pb-8 border-b border-slate-800/90">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
@@ -434,7 +448,7 @@ export default function ToolsHubClient() {
             </div>
           )}
         </section>
-      </main>
+      </div>
 
       {/* INTERACTIVE ONLINE TOOL WORKSPACE MODAL */}
       {activeOnlineTool && activeOnlineTool.onlineToolKey && (
@@ -628,17 +642,19 @@ export default function ToolsHubClient() {
         </div>
       )}
 
-      {/* Footer */}
-      <footer className="border-t border-slate-800 bg-[#080c16] py-8 text-xs text-slate-400">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p>© 2026 Chef Mizan • Digital Tools Hub (chefmizan.cyou/tools)</p>
-          <div className="flex items-center gap-4">
-            <Link href="/" className="hover:text-white transition">
-              Home
-            </Link>
+      {/* Footer (only on standalone /tools route) */}
+      {!embedded && (
+        <footer className="border-t border-slate-800 bg-[#080c16] py-8 text-xs text-slate-400">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <p>© 2026 Chef Mizan • Digital Tools Hub (chefmizan.cyou/tools)</p>
+            <div className="flex items-center gap-4">
+              <Link href="/" className="hover:text-white transition">
+                Home
+              </Link>
+            </div>
           </div>
-        </div>
-      </footer>
+        </footer>
+      )}
     </div>
   );
 }
