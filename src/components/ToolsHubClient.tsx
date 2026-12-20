@@ -18,6 +18,7 @@ import {
   Check,
   ShoppingBag,
   Wrench,
+  Video,
 } from "lucide-react";
 import {
   DigitalTool,
@@ -27,6 +28,7 @@ import {
   loadMergedTools,
   incrementToolDownloadCount,
   normalizeDownloadUrl,
+  parseTutorialVideo,
 } from "@/data/tools";
 import OnlineToolRunner, { getOnlineToolIcon } from "@/components/OnlineToolRunner";
 
@@ -434,6 +436,18 @@ export default function ToolsHubClient({ embedded = false }: { embedded?: boolea
                         </button>
                       )}
 
+                      {tool.tutorialVideoUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveDetailTool(tool)}
+                          title="Watch How-To Video Tutorial"
+                          className="px-3 py-2.5 bg-sky-950/70 hover:bg-sky-600 border border-sky-500/30 text-sky-300 hover:text-white rounded-xl text-xs font-semibold flex items-center gap-1 transition"
+                        >
+                          <Video className="w-3.5 h-3.5" />
+                          <span>Tutorial</span>
+                        </button>
+                      )}
+
                       <button
                         type="button"
                         onClick={() => setActiveDetailTool(tool)}
@@ -507,7 +521,7 @@ export default function ToolsHubClient({ embedded = false }: { embedded?: boolea
       {/* TOOL DETAILS MODAL */}
       {activeDetailTool && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-[#0f172a] border border-slate-700 rounded-3xl max-w-2xl w-full shadow-2xl overflow-hidden my-auto">
+          <div className="bg-[#0f172a] border border-slate-700 rounded-3xl max-w-2xl w-full max-h-[92vh] overflow-y-auto shadow-2xl my-auto">
             <div className="relative h-48 bg-slate-950">
               <img
                 src={activeDetailTool.thumbnail}
@@ -567,6 +581,58 @@ export default function ToolsHubClient({ embedded = false }: { embedded?: boolea
                   </div>
                 </div>
               </div>
+
+              {activeDetailTool.tutorialVideoUrl && (() => {
+                const parsed = parseTutorialVideo(activeDetailTool.tutorialVideoUrl);
+                if (!parsed) return null;
+                return (
+                  <div className="bg-slate-950/90 border border-slate-800 rounded-2xl p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-rose-400 flex items-center gap-1.5">
+                        <Video className="w-4 h-4" />
+                        How to Use — Video Tutorial
+                      </h3>
+                      <a
+                        href={parsed.originalUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[11px] font-semibold text-sky-400 hover:text-white inline-flex items-center gap-1 transition"
+                      >
+                        <span>
+                          Open on{" "}
+                          {parsed.platform === "youtube"
+                            ? "YouTube"
+                            : parsed.platform === "facebook"
+                              ? "Facebook"
+                              : "Tutorial Page"}
+                        </span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    </div>
+
+                    {parsed.embedUrl ? (
+                      <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-black border border-slate-800">
+                        <iframe
+                          src={parsed.embedUrl}
+                          title={`${activeDetailTool.name} Tutorial Video`}
+                          className="w-full h-full"
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                          allowFullScreen
+                        />
+                      </div>
+                    ) : (
+                      <a
+                        href={parsed.originalUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="w-full py-2.5 px-4 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition"
+                      >
+                        <Play className="w-3.5 h-3.5 fill-current" /> Watch / Open Tutorial
+                      </a>
+                    )}
+                  </div>
+                );
+              })()}
 
               {activeDetailTool.highlights.length > 0 && (
                 <div>

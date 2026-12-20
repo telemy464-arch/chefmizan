@@ -18,6 +18,7 @@ import {
   Check,
   ExternalLink,
   Info,
+  Video,
 } from "lucide-react";
 import {
   DigitalTool,
@@ -27,6 +28,7 @@ import {
   TOOL_CATEGORIES,
   formatBytes,
   normalizeDownloadUrl,
+  parseTutorialVideo,
 } from "@/data/tools";
 
 interface Article {
@@ -84,6 +86,7 @@ export default function DashboardPage() {
   const [toolDownloadUrl, setToolDownloadUrl] = useState("");
   const [toolDownloadFileName, setToolDownloadFileName] = useState("");
   const [toolExternalUrl, setToolExternalUrl] = useState("");
+  const [toolTutorialVideoUrl, setToolTutorialVideoUrl] = useState("");
   const [toolPricing, setToolPricing] = useState<"free" | "paid">("free");
   const [toolPriceLabel, setToolPriceLabel] = useState("");
   const [toolBuyUrl, setToolBuyUrl] = useState("");
@@ -241,6 +244,7 @@ export default function DashboardPage() {
     setToolDownloadUrl("");
     setToolDownloadFileName("");
     setToolExternalUrl("");
+    setToolTutorialVideoUrl("");
     setToolPricing("free");
     setToolPriceLabel("");
     setToolBuyUrl("");
@@ -309,6 +313,7 @@ export default function DashboardPage() {
       downloadUrl: normalizedDownload || undefined,
       downloadFileName: toolDownloadFileName.trim() || undefined,
       externalUrl: toolExternalUrl.trim() || undefined,
+      tutorialVideoUrl: toolTutorialVideoUrl.trim() || undefined,
       pricing: toolPricing,
       priceLabel: toolPricing === "paid" ? toolPriceLabel.trim() || "Paid" : "Free",
       buyUrl: toolPricing === "paid" ? toolBuyUrl.trim() || undefined : undefined,
@@ -355,6 +360,7 @@ export default function DashboardPage() {
     setToolDownloadUrl(tool.downloadUrl || "");
     setToolDownloadFileName(tool.downloadFileName || "");
     setToolExternalUrl(tool.externalUrl || "");
+    setToolTutorialVideoUrl(tool.tutorialVideoUrl || "");
     setToolPricing(tool.pricing);
     setToolPriceLabel(tool.priceLabel || "");
     setToolBuyUrl(tool.buyUrl || "");
@@ -943,6 +949,43 @@ export default function DashboardPage() {
                 )}
 
                 <div>
+                  <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                    <Video className="w-3.5 h-3.5 text-rose-400" />
+                    How-To Video / Tutorial Link (YouTube or Facebook — Optional)
+                  </label>
+                  <input
+                    type="url"
+                    value={toolTutorialVideoUrl}
+                    onChange={(e) => setToolTutorialVideoUrl(e.target.value)}
+                    placeholder="https://youtube.com/watch?v=... or https://facebook.com/.../videos/..."
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-rose-500"
+                  />
+                  {toolTutorialVideoUrl.trim() && (() => {
+                    const parsed = parseTutorialVideo(toolTutorialVideoUrl);
+                    if (!parsed) return null;
+                    if (parsed.platform === "youtube") {
+                      return (
+                        <p className="text-[11px] text-emerald-400 mt-1.5">
+                          YouTube tutorial detected — an interactive video player will appear directly inside this tool!
+                        </p>
+                      );
+                    }
+                    if (parsed.platform === "facebook") {
+                      return (
+                        <p className="text-[11px] text-sky-400 mt-1.5">
+                          Facebook video/reel detected — an embedded player + direct Watch button will appear for users!
+                        </p>
+                      );
+                    }
+                    return (
+                      <p className="text-[11px] text-slate-400 mt-1.5">
+                        External tutorial link detected — users will see a &quot;Watch Tutorial&quot; button.
+                      </p>
+                    );
+                  })()}
+                </div>
+
+                <div>
                   <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">
                     Cover Image URL (Optional)
                   </label>
@@ -1029,6 +1072,11 @@ export default function DashboardPage() {
                             <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">
                               {tool.mode} • {tool.pricing === "paid" ? tool.priceLabel : "Free"}
                             </span>
+                            {tool.tutorialVideoUrl && (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-950/70 border border-sky-500/30 text-sky-300 font-semibold inline-flex items-center gap-1">
+                                <Video className="w-2.5 h-2.5" /> Tutorial
+                              </span>
+                            )}
                           </div>
                           <h4 className="text-sm font-bold text-white line-clamp-1 mt-0.5">
                             {tool.name}

@@ -33,6 +33,7 @@ export interface DigitalTool {
   downloadUrl?: string;
   downloadFileName?: string;
   externalUrl?: string;
+  tutorialVideoUrl?: string;
   pricing: "free" | "paid";
   priceLabel?: string;
   buyUrl?: string;
@@ -95,6 +96,55 @@ export function formatBytes(bytes: number): string {
     idx += 1;
   }
   return `${val.toFixed(idx === 0 ? 0 : 1)} ${units[idx]}`;
+}
+
+export interface ParsedTutorialVideo {
+  platform: "youtube" | "facebook" | "other";
+  embedUrl: string | null;
+  originalUrl: string;
+}
+
+/**
+ * Parses a YouTube, Facebook, or general tutorial URL into an embeddable iframe URL when supported.
+ */
+export function parseTutorialVideo(rawUrl?: string): ParsedTutorialVideo | null {
+  const url = (rawUrl || "").trim();
+  if (!url) return null;
+
+  // YouTube (watch, shorts, youtu.be, embed, or 11-char ID)
+  if (/^[a-zA-Z0-9_-]{11}$/.test(url)) {
+    return {
+      platform: "youtube",
+      embedUrl: `https://www.youtube.com/embed/${url}`,
+      originalUrl: `https://www.youtube.com/watch?v=${url}`,
+    };
+  }
+
+  const ytMatch = url.match(
+    /(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/
+  );
+  if (ytMatch && ytMatch[1]) {
+    return {
+      platform: "youtube",
+      embedUrl: `https://www.youtube.com/embed/${ytMatch[1]}`,
+      originalUrl: url,
+    };
+  }
+
+  // Facebook (videos, watch, reel, share/v, fb.watch)
+  if (/(?:facebook\.com|fb\.watch)/i.test(url)) {
+    return {
+      platform: "facebook",
+      embedUrl: `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(url)}&show_text=false&width=560`,
+      originalUrl: url,
+    };
+  }
+
+  return {
+    platform: "other",
+    embedUrl: null,
+    originalUrl: url,
+  };
 }
 
 export const INITIAL_DIGITAL_TOOLS: DigitalTool[] = [];
