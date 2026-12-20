@@ -262,20 +262,20 @@ export default function DashboardPage() {
     setToolFileSize(formatBytes(file.size));
     setToolDownloadFileName(file.name);
 
-    // Browser localStorage supports ~5MB total; allow direct DataURL embedding up to 2.5MB
-    if (file.size <= 2.5 * 1024 * 1024) {
+    // Browser localStorage supports ~5MB total (base64 adds +33% overhead), so direct embedding is safe up to 2MB
+    if (file.size <= 2 * 1024 * 1024) {
       const reader = new FileReader();
       reader.onload = () => {
         setToolDownloadUrl(reader.result as string);
         setFileUploadNotice(
-          `Attached "${file.name}" (${formatBytes(file.size)}) for instant download!`
+          `Attached "${file.name}" (${formatBytes(file.size)}) for instant browser download!`
         );
       };
       reader.readAsDataURL(file);
     } else {
-      setToolDownloadUrl(`/downloads/${file.name}`);
+      setToolDownloadUrl("");
       setFileUploadNotice(
-        `File is larger than 2.5 MB (${formatBytes(file.size)}). Upload it to Google Drive / GitHub Releases / MediaFire and paste the link below, or place it in public/downloads/${file.name}.`
+        `Warning: "${file.name}" is ${formatBytes(file.size)} (over 2 MB). Browser storage cannot hold large files directly — please upload it to Google Drive (set access to "Anyone with the link"), MediaFire, or GitHub Releases and paste the link in the box below!`
       );
     }
   };
@@ -884,7 +884,13 @@ export default function DashboardPage() {
                     </div>
 
                     {fileUploadNotice && (
-                      <p className="text-xs text-emerald-300 bg-emerald-950/40 border border-emerald-500/30 rounded-xl p-2.5">
+                      <p
+                        className={`text-xs rounded-xl p-2.5 border ${
+                          fileUploadNotice.startsWith("Warning:")
+                            ? "text-amber-300 bg-amber-950/40 border-amber-500/40"
+                            : "text-emerald-300 bg-emerald-950/40 border-emerald-500/30"
+                        }`}
+                      >
                         {fileUploadNotice}
                       </p>
                     )}

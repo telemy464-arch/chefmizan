@@ -86,7 +86,7 @@ export default function ToolsHubClient({ embedded = false }: { embedded?: boolea
     }
   };
 
-  const handleDownloadTool = (tool: DigitalTool) => {
+  const handleDownloadTool = async (tool: DigitalTool) => {
     incrementToolDownloadCount(tool.id);
     setTools((prev) =>
       prev.map((t) => (t.id === tool.id ? { ...t, downloads: t.downloads + 1 } : t))
@@ -97,19 +97,55 @@ export default function ToolsHubClient({ embedded = false }: { embedded?: boolea
       return;
     }
 
-    if (!tool.downloadUrl) return;
+    if (!tool.downloadUrl) {
+      alert("No download link is attached to this tool yet.");
+      return;
+    }
     const finalUrl = normalizeDownloadUrl(tool.downloadUrl);
+    const fileName = tool.downloadFileName || `${tool.slug}.${(tool.fileFormat || "bin").toLowerCase()}`;
 
-    if (finalUrl.startsWith("/") || finalUrl.startsWith("data:")) {
+    // Convert base64 data: URLs into real Blob URLs so Chrome/Edge never hits the 2MB data-URL download error
+    if (finalUrl.startsWith("data:")) {
+      try {
+        const res = await fetch(finalUrl);
+        const blob = await res.blob();
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = blobUrl;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
+      } catch {
+        alert("Unable to prepare this embedded file for download. Please re-upload it using a Google Drive or cloud download link.");
+      }
+      return;
+    }
+
+    // Verify site-hosted relative paths exist before triggering download so Chrome does not show "Couldn't download - No file"
+    if (finalUrl.startsWith("/")) {
+      try {
+        const check = await fetch(finalUrl, { method: "HEAD" });
+        if (!check.ok) {
+          alert(
+            "This file is not hosted on the server yet. Please edit this tool in the Dashboard and paste a public Google Drive, Dropbox, GitHub Release, or MediaFire download link."
+          );
+          return;
+        }
+      } catch {
+        // proceed to normal anchor download if HEAD is blocked
+      }
       const a = document.createElement("a");
       a.href = finalUrl;
-      a.download = tool.downloadFileName || `${tool.slug}`;
+      a.download = fileName;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-    } else {
-      window.open(finalUrl, "_blank", "noopener,noreferrer");
+      return;
     }
+
+    window.open(finalUrl, "_blank", "noopener,noreferrer");
   };
 
   const handleShareTool = async (tool: DigitalTool) => {
