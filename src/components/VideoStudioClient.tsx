@@ -49,6 +49,7 @@ import {
   StudioScene,
   SceneTemplateType,
   TextEffectType,
+  VisualCharacterType,
   AspectRatio,
   AnimationPace,
   StudioTheme,
@@ -72,7 +73,14 @@ import {
   parseStudioSceneCode,
   CHAT_AI_PROVIDERS,
   ChatAIProvider,
+  type TimedWord,
 } from "@/lib/studioLoomEngine";
+import {
+  analyzeAudioBlob,
+  alignScriptToSpeechSegments,
+  alignScriptToWhisperTimeline,
+  type SpeechSegment,
+} from "@/lib/audioSpeechAligner";
 
 const CF_TOKEN_STORAGE_KEY = "motion_studio_cf_api_token";
 const CF_NEURONS_USED_KEY = "motion_studio_cf_neurons_v1";
@@ -318,7 +326,7 @@ export default function VideoStudioClient({
   // Step 4: Right Panel Tab ("scene" | "video")
   const [rightTab, setRightTab] = useState<"scene" | "video">("scene");
 
-  // Voiceover Audio Upload & Live Microphone Recorder
+  // Voiceover Audio Upload, Real Speech Alignment & Live Microphone Recorder
   const [audioUrl, setAudioUrl] = useState<string>("");
   const [audioName, setAudioName] = useState<string>("");
   const [audioDuration, setAudioDuration] = useState<number>(0);
@@ -326,8 +334,15 @@ export default function VideoStudioClient({
   const [isRecording, setIsRecording] = useState<boolean>(false);
   const [recordSeconds, setRecordSeconds] = useState<number>(0);
   const [isMuted, setIsMuted] = useState<boolean>(false);
+  const [realWaveformBars, setRealWaveformBars] = useState<number[]>(WAVEFORM_BARS);
+  const [speechSegments, setSpeechSegments] = useState<SpeechSegment[]>([]);
+  const [whisperWords, setWhisperWords] = useState<TimedWord[] | null>(null);
+  const [isTranscribing, setIsTranscribing] = useState<boolean>(false);
+  const [syncSource, setSyncSource] = useState<"estimated" | "acoustic" | "whisper">("estimated");
+  const [consistentCharacter, setConsistentCharacter] = useState<VisualCharacterType>("creator");
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioBlobRef = useRef<Blob | null>(null);
   const micRecorderRef = useRef<MediaRecorder | null>(null);
   const micChunksRef = useRef<BlobPart[]>([]);
   const recordTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -416,11 +431,16 @@ export default function VideoStudioClient({
 
   const dimensions = ASPECT_DIMENSIONS[aspectRatio];
 
-  // Auto-timed Word List derived from script + audio duration
-  const wordList = useMemo(
-    () => buildWordList(script, audioDuration > 0 ? audioDuration : undefined),
-    [script, audioDuration]
-  );
+  // Auto-timed Word List: Priority 1 = Real Whisper AI timestamps, Priority 2 = Real Web Audio speech segments, Priority 3 = Estimated
+  const wordList = useMemo(() => {
+    if (whisperWords && whisperWords.length > 0) {
+      return script.trim() ? alignScriptToWhisperTimeline(script, whisperWords) : whisperWords;
+    }
+    if (speechSegments.length > 0) {
+      return alignScriptToSpeechSegments(script, speechSegments);
+    }
+    return buildWordList(script, audioDuration > 0 ? audioDuration : undefined);
+  }, [script, audioDuration, whisperWords, speechSegments]);
 
   // 3 preview spots for Step 2 word-timing check (like Screenshot 2)
   const wordPreviewSpots = useMemo(() => {
@@ -541,7 +561,7 @@ export default function VideoStudioClient({
     }
   }, [drawAtTime, currentTime, activeStep]);
 
-  // Playback loop
+  // Playback loop (100% locked to real voice-over audioRef.current.currentTime to prevent any drift!)
   useEffect(() => {
     if (!isPlaying || isExporting) {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
@@ -554,18 +574,31 @@ export default function VideoStudioClient({
       const dt = (now - lastTickRef.current) / 1000;
       lastTickRef.current = now;
 
-      setCurrentTime((prev) => {
-        const next = prev + dt;
-        if (next >= totalDuration) {
+      const activeAudio = audioRef.current;
+      if (activeAudio && audioUrl && !activeAudio.paused && !activeAudio.ended) {
+        const audioNow = activeAudio.currentTime;
+        if (audioNow >= totalDuration - 0.03) {
           setIsPlaying(false);
-          if (audioRef.current) {
-            audioRef.current.pause();
-            audioRef.current.currentTime = 0;
-          }
-          return 0;
+          activeAudio.pause();
+          activeAudio.currentTime = 0;
+          setCurrentTime(0);
+          return;
         }
-        return next;
-      });
+        setCurrentTime(audioNow);
+      } else {
+        setCurrentTime((prev) => {
+          const next = prev + dt;
+          if (next >= totalDuration) {
+            setIsPlaying(false);
+            if (activeAudio) {
+              activeAudio.pause();
+              activeAudio.currentTime = 0;
+            }
+            return 0;
+          }
+          return next;
+        });
+      }
 
       rafRef.current = requestAnimationFrame(tick);
     };
@@ -574,28 +607,91 @@ export default function VideoStudioClient({
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [isPlaying, isExporting, totalDuration]);
+  }, [isPlaying, isExporting, totalDuration, audioUrl]);
 
   // Helper: attach proportional spokenWords to scenes that don't have them yet
   const attachSpokenWords = useCallback(
-    (rawScenes: StudioScene[]): StudioScene[] => {
-      if (wordList.length === 0) return rawScenes;
+    (rawScenes: StudioScene[], activeWords: TimedWord[] = wordList): StudioScene[] => {
+      if (activeWords.length === 0) return rawScenes;
       const totalDur = rawScenes.reduce((s, sc) => s + sc.duration, 0) || 1;
       let cursor = 0;
       return rawScenes.map((sc) => {
         const startRatio = cursor / totalDur;
         cursor += sc.duration;
         const endRatio = cursor / totalDur;
-        const wStart = Math.floor(startRatio * wordList.length);
-        const wEnd = Math.max(wStart + 1, Math.ceil(endRatio * wordList.length));
+        const wStart = Math.floor(startRatio * activeWords.length);
+        const wEnd = Math.max(wStart + 1, Math.ceil(endRatio * activeWords.length));
         return {
           ...sc,
-          spokenWords: sc.spokenWords && sc.spokenWords.length > 0 ? sc.spokenWords : wordList.slice(wStart, wEnd),
+          spokenWords:
+            sc.spokenWords && sc.spokenWords.length > 0
+              ? sc.spokenWords
+              : activeWords.slice(wStart, wEnd),
           showMainAnimation: sc.showMainAnimation !== false,
         };
       });
     },
     [wordList]
+  );
+
+  // Run Cloudflare Whisper AI transcription on the uploaded/recorded audio Blob
+  const runWhisperSync = useCallback(
+    async (overrideBlob?: Blob, overrideDur?: number): Promise<TimedWord[] | null> => {
+      const blob = overrideBlob || audioBlobRef.current;
+      if (!blob || !cfApiToken.trim()) return null;
+
+      setIsTranscribing(true);
+      try {
+        const fd = new FormData();
+        fd.append("audio", blob, audioName || "voiceover.mp3");
+        fd.append("apiToken", cfApiToken.trim());
+        const dur = overrideDur || audioDuration;
+        if (dur > 0) fd.append("audioDuration", String(dur));
+
+        const res = await fetch("/api/studio/transcribe", {
+          method: "POST",
+          body: fd,
+        });
+        const data = await res.json().catch(() => null);
+        if (res.ok && data?.success && Array.isArray(data.words) && data.words.length > 0) {
+          const wWords = data.words as TimedWord[];
+          setWhisperWords(wWords);
+          setSyncSource("whisper");
+          if (!script.trim() && typeof data.transcript === "string" && data.transcript.trim()) {
+            setScript(data.transcript.trim());
+          }
+          if (typeof data.neuronsUsed === "number") {
+            const today = new Date().toISOString().slice(0, 10);
+            setNeuronsUsedToday((prev) => {
+              const nextUsed = Math.min(10000, prev + Math.max(1, Math.round(data.neuronsUsed)));
+              try {
+                localStorage.setItem(
+                  CF_NEURONS_USED_KEY,
+                  JSON.stringify({ date: today, used: nextUsed })
+                );
+              } catch {
+                // ignore
+              }
+              return nextUsed;
+            });
+          }
+          setStatusBanner({
+            type: "ok",
+            text: `Whisper AI ভয়েস শুনে ${wWords.length}টি শব্দের একদম সঠিক টাইম সিঙ্ক করেছে!`,
+          });
+          return script.trim() ? alignScriptToWhisperTimeline(script, wWords) : wWords;
+        }
+        if (data?.message) {
+          setStatusBanner({ type: "error", text: `Whisper সিঙ্ক নোট: ${data.message}` });
+        }
+        return null;
+      } catch {
+        return null;
+      } finally {
+        setIsTranscribing(false);
+      }
+    },
+    [audioName, cfApiToken, audioDuration, script]
   );
 
   // === AUDIO UPLOAD & MIC RECORDING ===
@@ -604,9 +700,13 @@ export default function VideoStudioClient({
     if (!file) return;
     if (audioUrl) URL.revokeObjectURL(audioUrl);
     const url = URL.createObjectURL(file);
+    audioBlobRef.current = file;
     setAudioUrl(url);
     setAudioName(file.name);
     setIsAudioPlaying(false);
+    setWhisperWords(null);
+    setSpeechSegments([]);
+    setSyncSource("estimated");
 
     const tempAudio = new Audio(url);
     tempAudio.onloadedmetadata = () => {
@@ -614,6 +714,15 @@ export default function VideoStudioClient({
         setAudioDuration(tempAudio.duration);
       }
     };
+
+    // Real Web Audio API acoustic analysis (extracts true waveform + speech/pause segments)
+    void analyzeAudioBlob(file).then((analysis) => {
+      if (!analysis) return;
+      if (analysis.duration > 0) setAudioDuration(analysis.duration);
+      setRealWaveformBars(analysis.waveformBars);
+      setSpeechSegments(analysis.segments);
+      setSyncSource((prev) => (prev === "whisper" ? prev : "acoustic"));
+    });
   };
 
   const handleToggleMicRecord = async () => {
@@ -636,9 +745,21 @@ export default function VideoStudioClient({
         const blob = new Blob(micChunksRef.current, { type: "audio/webm" });
         if (audioUrl) URL.revokeObjectURL(audioUrl);
         const url = URL.createObjectURL(blob);
+        audioBlobRef.current = blob;
         setAudioUrl(url);
         setAudioName(`voice-recording-${Date.now()}.webm`);
         setAudioDuration(Math.max(1, recordSeconds));
+        setWhisperWords(null);
+        setSpeechSegments([]);
+        setSyncSource("estimated");
+
+        void analyzeAudioBlob(blob).then((analysis) => {
+          if (!analysis) return;
+          if (analysis.duration > 0) setAudioDuration(analysis.duration);
+          setRealWaveformBars(analysis.waveformBars);
+          setSpeechSegments(analysis.segments);
+          setSyncSource((prev) => (prev === "whisper" ? prev : "acoustic"));
+        });
       };
 
       micRecorderRef.current = recorder;
@@ -790,10 +911,10 @@ export default function VideoStudioClient({
     return lines.join("\n");
   };
 
-  // === STEP 2: ONE-CLICK GENERATE (AI THINKS & PLANS ALL SCENES -> STEP 3 SUMMARY) ===
+  // === STEP 2: ONE-CLICK GENERATE (WHISPER SYNC + WORD-LOCKED AI DIRECTOR -> STEP 3 SUMMARY) ===
   const handleGenerateScenes = async () => {
-    if (!script.trim()) {
-      setStatusBanner({ type: "error", text: "দয়া করে প্রথমে স্ক্রিপ্ট লিখুন বা পেস্ট করুন।" });
+    if (!script.trim() && !audioBlobRef.current) {
+      setStatusBanner({ type: "error", text: "দয়া করে প্রথমে ভয়েস আপলোড অথবা স্ক্রিপ্ট লিখুন।" });
       setActiveStep(1);
       return;
     }
@@ -803,29 +924,50 @@ export default function VideoStudioClient({
     setStatusBanner(null);
     setIsGenerating(true);
 
+    // 1. If user uploaded audio & connected Cloudflare AI, auto-run Whisper first for 100% voice-word sync!
+    let syncedWords: TimedWord[] = wordList;
+    if (hasCloudflareKey && audioBlobRef.current && syncSource !== "whisper") {
+      const whisperAligned = await runWhisperSync();
+      if (whisperAligned && whisperAligned.length > 0) {
+        syncedWords = whisperAligned;
+      }
+    }
+
+    const effectiveScript =
+      script.trim() || syncedWords.map((w) => w.word).join(" ");
+
+    if (!effectiveScript) {
+      setIsGenerating(false);
+      setStatusBanner({ type: "error", text: "দয়া করে প্রথমে স্ক্রিপ্ট লিখুন বা পেস্ট করুন।" });
+      setActiveStep(1);
+      return;
+    }
+
     if (hasCloudflareKey) {
       try {
         const res = await fetch("/api/studio/generate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            script,
+            script: effectiveScript,
             apiToken: cfApiToken.trim(),
             audioDuration: audioDuration > 0 ? audioDuration : undefined,
+            timedWords: syncedWords,
+            consistentCharacter,
           }),
         });
         const data = await res.json();
         if (res.ok && data.success && Array.isArray(data.scenes) && data.scenes.length > 0) {
-          const withWords = attachSpokenWords(data.scenes);
-          const used = typeof data.neuronsUsed === "number" ? data.neuronsUsed : 155;
+          const withWords = attachSpokenWords(data.scenes, syncedWords);
+          const used = typeof data.neuronsUsed === "number" ? data.neuronsUsed : 165;
           setScenes(withWords);
           setSelectedSceneId(withWords[0].id);
           setPastedAiCode(formatScenesToLoomSummary(withWords));
-          setParseMeta({ fixedCount: 0, wordCountMatched: wordList.length });
+          setParseMeta({ fixedCount: 0, wordCountMatched: syncedWords.length });
           trackNeuronUsage(used);
           setStatusBanner({
             type: "ok",
-            text: `Cloudflare AI চিন্তা করে ${withWords.length}টি ইউনিক অ্যানিমেটেড সিন সাজিয়েছে! (-${used} নিউরন খরচ হয়েছে)`,
+            text: `Cloudflare AI ভয়েসের প্রতিটা শব্দ মিলিয়ে ${withWords.length}টি ইউনিক সিন ও কনসিস্টেন্ট ক্যারেক্টার সাজিয়েছে! (-${used} নিউরন)`,
           });
           setActiveStep(3);
           setIsGenerating(false);
@@ -833,27 +975,33 @@ export default function VideoStudioClient({
         }
         const fallback = attachSpokenWords(
           autoGenerateScenesFromScript(
-            script,
+            effectiveScript,
             audioDuration > 0 ? audioDuration : undefined,
-            animationPace
-          )
+            animationPace,
+            consistentCharacter,
+            syncedWords
+          ),
+          syncedWords
         );
         setScenes(fallback);
         setSelectedSceneId(fallback[0].id);
         setPastedAiCode(formatScenesToLoomSummary(fallback));
-        setParseMeta({ fixedCount: 0, wordCountMatched: wordList.length });
+        setParseMeta({ fixedCount: 0, wordCountMatched: syncedWords.length });
         setStatusBanner({
           type: "error",
-          text: `Cloudflare AI নোট: ${data.message || "টোকেন যাচাই করুন"} — তাই Smart Director দিয়ে ${fallback.length}টি সিন সাজানো হয়েছে।`,
+          text: `Cloudflare AI নোট: ${data.message || "টোকেন যাচাই করুন"} — তাই Smart Director দিয়ে ভয়েস-সিঙ্কড ${fallback.length}টি সিন সাজানো হয়েছে।`,
         });
         setActiveStep(3);
       } catch {
         const fallback = attachSpokenWords(
           autoGenerateScenesFromScript(
-            script,
+            effectiveScript,
             audioDuration > 0 ? audioDuration : undefined,
-            animationPace
-          )
+            animationPace,
+            consistentCharacter,
+            syncedWords
+          ),
+          syncedWords
         );
         setScenes(fallback);
         setSelectedSceneId(fallback[0].id);
@@ -865,24 +1013,27 @@ export default function VideoStudioClient({
       return;
     }
 
-    // Deliberate multi-stage planning even when running Smart Director locally (~2.4s)
-    await new Promise((r) => setTimeout(r, 2400));
+    // Deliberate multi-stage planning with real Web Audio speech-locked timing (~2.2s)
+    await new Promise((r) => setTimeout(r, 2200));
     const generated = attachSpokenWords(
       autoGenerateScenesFromScript(
-        script,
+        effectiveScript,
         audioDuration > 0 ? audioDuration : undefined,
-        animationPace
-      )
+        animationPace,
+        consistentCharacter,
+        syncedWords
+      ),
+      syncedWords
     );
     const estNeurons = Math.max(115, generated.length * 16);
     trackNeuronUsage(estNeurons);
     setScenes(generated);
     setSelectedSceneId(generated[0].id);
     setPastedAiCode(formatScenesToLoomSummary(generated));
-    setParseMeta({ fixedCount: 0, wordCountMatched: wordList.length });
+    setParseMeta({ fixedCount: 0, wordCountMatched: syncedWords.length });
     setStatusBanner({
       type: "ok",
-      text: `${generated.length}টি ইউনিক অ্যানিমেটেড সিন সাজানো হয়েছে! (-${estNeurons} নিউরন) নিচে দেখে "ভিডিও দেখো →" চাপো।`,
+      text: `ভয়েসের সাথে মিলিয়ে ${generated.length}টি ইউনিক সিন ও কনসিস্টেন্ট ক্যারেক্টার সাজানো হয়েছে! নিচে দেখে "ভিডিও দেখো →" চাপো।`,
     });
     setIsGenerating(false);
     setActiveStep(3);
@@ -1593,7 +1744,36 @@ export default function VideoStudioClient({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {hasCloudflareKey && (
+                        <button
+                          type="button"
+                          disabled={isTranscribing}
+                          onClick={() => void runWhisperSync()}
+                          className={`px-3 py-1.5 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 transition ${
+                            syncSource === "whisper"
+                              ? "bg-emerald-500/20 border-emerald-400/50 text-emerald-300"
+                              : "bg-[#d4e82a] hover:bg-[#e1f445] border-[#d4e82a] text-[#05140f]"
+                          }`}
+                        >
+                          {isTranscribing ? (
+                            <>
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ভয়েস শুনছে...
+                            </>
+                          ) : syncSource === "whisper" ? (
+                            <>
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              Whisper ১০০% সিঙ্কড
+                            </>
+                          ) : (
+                            <>
+                              <Sparkles className="w-3.5 h-3.5" />
+                              Whisper ভয়েস সিঙ্ক
+                            </>
+                          )}
+                        </button>
+                      )}
                       <label className="px-3 py-1.5 rounded-lg bg-[#0d241c] hover:bg-[#15362b] border border-[#1f4438] text-xs font-semibold text-slate-200 cursor-pointer transition">
                         বদলাও
                         <input
@@ -1606,10 +1786,15 @@ export default function VideoStudioClient({
                       <button
                         type="button"
                         onClick={() => {
+                          audioBlobRef.current = null;
                           setAudioUrl("");
                           setAudioName("");
                           setAudioDuration(0);
                           setIsAudioPlaying(false);
+                          setWhisperWords(null);
+                          setSpeechSegments([]);
+                          setRealWaveformBars(WAVEFORM_BARS);
+                          setSyncSource("estimated");
                         }}
                         className="px-3 py-1.5 rounded-lg bg-[#0d241c] hover:bg-rose-950/60 border border-[#1f4438] text-xs font-semibold text-slate-300 hover:text-rose-300 transition"
                       >
@@ -1619,13 +1804,30 @@ export default function VideoStudioClient({
                   </div>
 
                   <div className="h-12 flex items-center gap-1 px-1 overflow-hidden">
-                    {WAVEFORM_BARS.map((h, i) => (
+                    {realWaveformBars.map((h, i) => (
                       <div
                         key={i}
-                        className="flex-1 rounded-full bg-slate-300/80"
-                        style={{ height: `${Math.max(16, h)}%` }}
+                        className={`flex-1 rounded-full transition-all ${
+                          syncSource === "whisper"
+                            ? "bg-emerald-400/90"
+                            : syncSource === "acoustic"
+                              ? "bg-[#d4e82a]/85"
+                              : "bg-slate-300/80"
+                        }`}
+                        style={{ height: `${Math.max(14, h)}%` }}
                       />
                     ))}
+                  </div>
+
+                  <div className="flex items-center justify-between text-[11px] text-slate-400 pt-0.5">
+                    <span>
+                      {syncSource === "whisper"
+                        ? "✅ Whisper AI দিয়ে প্রতিটা শব্দের আসল টাইম লক করা হয়েছে"
+                        : syncSource === "acoustic"
+                          ? `✅ অডিও ওয়েভ বিশ্লেষণ করে ${speechSegments.length}টি স্পিচ-পজ সিঙ্ক হয়েছে`
+                          : "অডিও বিশ্লেষণ হচ্ছে..."}
+                    </span>
+                    <span className="font-mono text-emerald-300">{wordList.length} শব্দ</span>
                   </div>
                 </div>
               )}
@@ -1707,6 +1909,66 @@ export default function VideoStudioClient({
                           active ? "text-[#d4e82a]" : "text-slate-400"
                         }`}
                       />
+                      <div>
+                        <div className="text-xs sm:text-sm font-bold text-white">{opt.title}</div>
+                        <div className="text-[11px] text-slate-400">{opt.sub}</div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* 3.5 CHARACTER CONSISTENCY LOCK */}
+            <section className="bg-[#091c16] border border-[#19382e] rounded-2xl p-5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-[#102b22] border border-[#1f4438] flex items-center justify-center text-emerald-300 text-base">
+                    🧑‍💻
+                  </div>
+                  <div>
+                    <h2 className="text-sm font-bold text-white">ক্যারেক্টার কনসিস্টেন্সি (১০০% এক থাকবে)</h2>
+                    <p className="text-xs text-slate-400">
+                      পুরো ভিডিওতে একই হোস্ট ক্যারেক্টার ভয়েসের সাথে কথা বলবে ও এক্সপ্রেশন বদলাবে
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {[
+                  {
+                    id: "creator" as VisualCharacterType,
+                    icon: "🧑‍💻",
+                    title: "ক্রিয়েটর হোস্ট",
+                    sub: "লিপ-সিঙ্ক ও মুড এক্সপ্রেশন",
+                  },
+                  {
+                    id: "bot" as VisualCharacterType,
+                    icon: "🤖",
+                    title: "AI রোবট হোস্ট",
+                    sub: "টেক ও AI ভিডিওর জন্য সেরা",
+                  },
+                  {
+                    id: "none" as VisualCharacterType,
+                    icon: "✨",
+                    title: "ক্যারেক্টার ছাড়া",
+                    sub: "শুধু ক্লিন মোশন ও টেবিল",
+                  },
+                ].map((opt) => {
+                  const active = consistentCharacter === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setConsistentCharacter(opt.id)}
+                      className={`p-3.5 rounded-xl border text-left flex items-center gap-3 transition ${
+                        active
+                          ? "bg-[#112d23] border-[#d4e82a] shadow-[0_0_0_1px_#d4e82a]"
+                          : "bg-[#061510] border-[#1c3b30] hover:border-[#2c5c4b]"
+                      }`}
+                    >
+                      <span className="text-2xl flex-shrink-0">{opt.icon}</span>
                       <div>
                         <div className="text-xs sm:text-sm font-bold text-white">{opt.title}</div>
                         <div className="text-[11px] text-slate-400">{opt.sub}</div>

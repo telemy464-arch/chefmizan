@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
-import type {
-  StudioScene,
-  SceneTemplateType,
-  VisualCharacterType,
+import {
+  detectMoodFromText,
+  type StudioScene,
+  type SceneTemplateType,
+  type VisualCharacterType,
+  type CharacterMood,
 } from "@/data/studioTemplates";
 import { resolveCloudflareAccountIdFromToken } from "@/app/api/studio/cloudflare-verify/route";
+import type { TimedWord } from "@/lib/studioLoomEngine";
 
 const VALID_TEMPLATES = new Set<SceneTemplateType>([
   "hero-title",
@@ -47,17 +50,32 @@ const VALID_CHARACTERS = new Set<VisualCharacterType>([
   "trophy",
 ]);
 
+const VALID_MOODS = new Set<CharacterMood>([
+  "explaining",
+  "excited",
+  "curious",
+  "warning",
+  "celebrating",
+]);
+
 function cleanEmotionTags(text: string): string {
   return text.replace(/\[[^\]]+\]/g, "").replace(/\s+/g, " ").trim();
+}
+
+interface RawAIScene extends Partial<StudioScene> {
+  startWord?: number;
+  endWord?: number;
 }
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { script, apiToken, audioDuration } = body as {
+    const { script, apiToken, audioDuration, timedWords, consistentCharacter } = body as {
       script?: string;
       apiToken?: string;
       audioDuration?: number;
+      timedWords?: TimedWord[];
+      consistentCharacter?: VisualCharacterType | "auto";
     };
 
     if (!script || !script.trim()) {
@@ -87,50 +105,76 @@ export async function POST(request: Request) {
 
     const cleanAccountId = resolved.accountId;
     const cleanedScript = cleanEmotionTags(script);
-    const wordCount = cleanedScript.split(/\s+/).filter(Boolean).length;
-    const targetSceneCount = Math.max(6, Math.min(18, Math.round(wordCount / 9)));
+    const hasTimedWords = Array.isArray(timedWords) && timedWords.length > 0;
+    const wordCount = hasTimedWords
+      ? timedWords.length
+      : cleanedScript.split(/\s+/).filter(Boolean).length;
+    const targetSceneCount = Math.max(6, Math.min(18, Math.round(wordCount / 10)));
 
-    const systemPrompt = `You are an elite Motion Graphics Director (like After Effects / Remotion explainer studios).
-Carefully analyze the user's ENTIRE script and plan ${targetSceneCount} distinct, tightly-paced visual scenes (each 2.5–5.5 seconds) covering the WHOLE script from start to finish.
+    const wordListBlock = hasTimedWords
+      ? timedWords
+          .map((w) => `${w.index} [${w.start.toFixed(2)}s-${w.end.toFixed(2)}s] ${w.word}`)
+          .join("\n")
+      : "";
 
-CRITICAL VISUAL RULES:
-1. NEVER put the full spoken sentence in "headline"! The bottom captions already show every spoken word. Every "headline" MUST be a SHORT, PUNCHY 1–4 word visual keyword phrase in the SAME language as the script (preserve Bengali/English mix naturally). Remove any [curious]/[serious]/[pause] tags.
-2. NEVER use the same template twice in a row! Match EVERY template to the exact meaning of what is spoken:
-   - Opening hook / bold intro -> "hero-title" (block wipe reveal; set headline + short subtitle)
-   - Question to viewer ("চাও?", "পারছো না?", "কেন?") -> "quote-spotlight" (big pulsing ? radar rings; headline = short question)
-   - 2-4 items / list / steps ("Character, Voice, Caption" or "Script, Voice, Scene, Render") -> "checklist-pop" or "checklist" (elevated card with sequential popping items array!)
-   - Number / stat / count ("95%", "10x", "৩টি", "২") -> "stat-counter" (animated circular ring + big statValue + short headline)
-   - Asking AI / ChatGPT / Claude / Gemini -> "chat-takeover" (AI chat window! set badge="Claude" or "ChatGPT", items=["user prompt (3-6 words)", "short AI reply (1-3 words)"])
-   - Feature / Tool / File / Preset highlight -> "studio-reveal" (glossy shining button or spotlight card; short 1-3 word headline)
-   - Voice / Audio / Mic / Podcast / Sound -> "orbit-effect" (glowing mic + animated audio waveform bars!)
-   - 2-word or 2-part concept ("Remotion Template", "Before / After") -> "headline-stack" (two stacked outlined cards; set leftTitle + rightTitle or 2-word headline)
-   - Key technique / word-by-word / underline emphasis -> "kinetic-text" (framed card with animated dual-color hand-drawn underline)
-   - Style / 3D / System / Architecture -> "liquid-glass" (floating 3D isometric cubes above bold headline!)
-   - 3 audiences / 3 benefits ("Faceless Channel", "Motivational Page", "নতুন Creator") -> "feature-cards" (3 side-by-side numbered 01/02/03 cards popping in sequentially; items = 3 short labels)
-   - Creator / Profile / Identity / Consistent Brand -> "paper-cutout" (verified creator profile pill with avatar & blue checkmark!)
-   - Call to Action / DM / Follow / Instagram / Link -> "phone-mockup" (smartphone DM frame with top header & popping message) or "cta-outro"
-3. Give every scene a fitting "emoji" (1 emoji) and "character" ("none" for clean minimalist cards, or "creator"/"bot"/"rocket"/"brain"/"trophy").
+    const characterRule =
+      consistentCharacter && consistentCharacter !== "auto"
+        ? `LOCKED VIDEO CHARACTER: "${consistentCharacter}" — You MUST use this EXACT same character for the whole video (never switch characters!). Only change "characterMood" per scene ("curious", "warning", "explaining", "excited", "celebrating") to match the voice emotion.`
+        : `CHARACTER CONSISTENCY: Pick ONE single recurring host character ("creator" or "bot") in top-level "videoCharacter" and keep that SAME character across the entire video so the audience sees 100% character consistency. Only change "characterMood" per scene ("curious", "warning", "explaining", "excited", "celebrating") to match the voice emotion!`;
 
-Return ONLY valid raw JSON (no markdown fences, no extra text):
+    const systemPrompt = `You are an elite Motion Graphics Director for Bengali & English voice-over videos.
+Your #1 job is 100% VOICE-OVER SYNC: every visual, table, number, headline, and character mood MUST match the EXACT words spoken during that scene's word range!
+
+Plan ${targetSceneCount} tightly-paced visual scenes covering ALL words from word 1 to word ${wordCount} with ZERO gaps and ZERO overlaps.
+
+CRITICAL RULES:
+1. WORD-LOCKED TIMING: Every scene MUST include integer "startWord" and "endWord" (1-based).
+   - Scene 1 starts at startWord: 1.
+   - Each next scene starts at previous endWord + 1.
+   - Last scene ends at endWord: ${wordCount}.
+   - Break scenes at sentence endings or pauses (look at timestamp gaps!).
+2. VISUAL MUST MATCH SPOKEN WORDS 100%:
+   - NEVER put the full spoken sentence in "headline"! Subtitles already show every word.
+   - "headline" MUST be a short 1–4 word keyword summary extracted DIRECTLY from the words inside [startWord..endWord] in the SAME language (Bengali/English mix).
+   - NEVER use the same template twice in a row. Pick the EXACT template for what is being spoken in [startWord..endWord]:
+     * Opening hook -> "hero-title"
+     * Question ("কেন?", "কিভাবে?", "জানেন?") -> "quote-spotlight"
+     * Comparison / Before vs After / Free vs Pro / Price table -> "comparison" (MUST fill "leftTitle", "rightTitle", and "tableRows": [{"label":"...","colA":"...","colB":"..."}] extracted from the script!)
+     * Numbers / Stats / Percentages / Price ("৯৯ টাকা", "৯৫%", "১ মিনিট") -> "stat-counter" (fill "statValue" + "statLabel" from those exact spoken words!)
+     * Data / Multiple numbers compared -> "bar-chart" (fill "chartData": [{"label":"...","value":80}])
+     * AI / ChatGPT / Claude / Prompt / Smart AI -> "chat-takeover" (fill "badge" + "items": ["short prompt", "short AI reply"])
+     * 3 steps / First-Second-Third / List of items -> "feature-cards" or "checklist-pop" or "timeline-steps" (fill "items": 3 short phrases directly from the spoken words!)
+     * Voice / Audio / Mic / Sound -> "orbit-effect"
+     * Style / 3D / Templates / System -> "liquid-glass"
+     * Timeline / Edit / Download / HD / Tool -> "studio-reveal"
+     * Comment / Share / DM / Follow / Website CTA (last scene) -> "phone-mockup" or "cta-outro" (fill "ctaText" from the spoken CTA!)
+3. ${characterRule}
+
+Return ONLY valid raw JSON (no markdown fences, no commentary):
 {
+  "videoCharacter": "${consistentCharacter && consistentCharacter !== "auto" ? consistentCharacter : "creator"}",
   "scenes": [
     {
+      "startWord": 1,
+      "endWord": 12,
       "template": "hero-title",
-      "duration": 3.8,
       "badge": "HOOK",
-      "headline": "অ্যানিমেটেড ভিডিও",
-      "subtitle": "মোটিভেশনাল স্টাইল",
+      "headline": "১ মিনিটে মোশন ভিডিও",
+      "subtitle": "এডিটিং ছাড়াই প্রো আউটপুট",
       "emoji": "🎬",
-      "character": "none"
+      "characterMood": "excited"
     }
   ]
 }`;
 
-    const userContent = `Full Script (${wordCount} words, target ~${targetSceneCount} scenes${
-      audioDuration ? `, total audio duration: ${Math.round(audioDuration)}s` : ""
-    }):\n${cleanedScript}`;
+    const userContent = hasTimedWords
+      ? `Total audio duration: ${Math.round(audioDuration || timedWords[timedWords.length - 1].end)}s. Total words: ${wordCount}.\nTIMED WORD LIST (lock every scene's startWord..endWord strictly to these words):\n${wordListBlock}`
+      : `Full Script (${wordCount} words, target ~${targetSceneCount} scenes${
+          audioDuration ? `, total audio duration: ${Math.round(audioDuration)}s` : ""
+        }):\n${cleanedScript}`;
 
     const models = [
+      "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
       "@cf/meta/llama-3.1-8b-instruct",
       "@cf/meta/llama-3-8b-instruct",
     ];
@@ -144,8 +188,10 @@ Return ONLY valid raw JSON (no markdown fences, no extra text):
       errors?: { message?: string }[];
     } | null = null;
     let lastStatus = 500;
+    let usedModel = models[0];
 
     for (const model of models) {
+      usedModel = model;
       const cfEndpoint = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(
         cleanAccountId
       )}/ai/run/${model}`;
@@ -160,8 +206,8 @@ Return ONLY valid raw JSON (no markdown fences, no extra text):
             { role: "system", content: systemPrompt },
             { role: "user", content: userContent },
           ],
-          max_tokens: 2800,
-          temperature: 0.45,
+          max_tokens: 3200,
+          temperature: 0.35,
         }),
       });
       lastStatus = cfRes.status;
@@ -190,8 +236,8 @@ Return ONLY valid raw JSON (no markdown fences, no extra text):
       usage?.prompt_tokens || Math.ceil((systemPrompt.length + userContent.length) / 4);
     const estCompletionTokens = usage?.completion_tokens || Math.ceil(rawText.length / 4);
     const neuronsUsed = Math.max(
-      110,
-      Math.round((estPromptTokens / 1000) * 26 + (estCompletionTokens / 1000) * 76)
+      120,
+      Math.round((estPromptTokens / 1000) * 28 + (estCompletionTokens / 1000) * 82)
     );
 
     const jsonMatch = rawText.match(/\{[\s\S]*\}/);
@@ -202,7 +248,10 @@ Return ONLY valid raw JSON (no markdown fences, no extra text):
       );
     }
 
-    const parsed = JSON.parse(jsonMatch[0]) as { scenes?: Partial<StudioScene>[] };
+    const parsed = JSON.parse(jsonMatch[0]) as {
+      videoCharacter?: VisualCharacterType;
+      scenes?: RawAIScene[];
+    };
     if (!Array.isArray(parsed.scenes) || parsed.scenes.length === 0) {
       return NextResponse.json(
         { success: false, message: "AI did not return any scenes. Please retry." },
@@ -210,20 +259,83 @@ Return ONLY valid raw JSON (no markdown fences, no extra text):
       );
     }
 
+    // Enforce 100% Global Character Consistency across ALL scenes
+    const resolvedGlobalChar: VisualCharacterType =
+      consistentCharacter && consistentCharacter !== "auto" && VALID_CHARACTERS.has(consistentCharacter)
+        ? consistentCharacter
+        : parsed.videoCharacter && VALID_CHARACTERS.has(parsed.videoCharacter)
+          ? parsed.videoCharacter
+          : "creator";
+
+    // Build scenes & strictly lock startWord..endWord onto real timedWords with ZERO gaps/overlaps
+    const totalScenes = parsed.scenes.length;
+    let wordCursor = 1; // 1-based
+
     let scenes: StudioScene[] = parsed.scenes.map((s, idx) => {
       const tpl: SceneTemplateType =
         s.template && VALID_TEMPLATES.has(s.template) ? s.template : "kinetic-text";
-      const char: VisualCharacterType =
-        s.character && VALID_CHARACTERS.has(s.character) ? s.character : "none";
+
+      let spokenSlice: TimedWord[] | undefined;
+      let exactDuration =
+        typeof s.duration === "number" && s.duration >= 1.2 && s.duration <= 15
+          ? Math.round(s.duration * 10) / 10
+          : 3.6;
+
+      if (hasTimedWords && timedWords) {
+        const isLast = idx === totalScenes - 1;
+        const startIdx = Math.min(timedWords.length, Math.max(1, wordCursor));
+        let endIdx: number;
+
+        if (isLast) {
+          endIdx = timedWords.length;
+        } else if (typeof s.endWord === "number" && s.endWord >= startIdx) {
+          endIdx = Math.min(timedWords.length - (totalScenes - 1 - idx), Math.round(s.endWord));
+        } else {
+          const avgRemaining = Math.max(
+            1,
+            Math.round((timedWords.length - startIdx + 1) / (totalScenes - idx))
+          );
+          endIdx = Math.min(timedWords.length, startIdx + avgRemaining - 1);
+        }
+
+        endIdx = Math.max(startIdx, endIdx);
+        wordCursor = endIdx + 1;
+
+        spokenSlice = timedWords.slice(startIdx - 1, endIdx);
+        const startTime = idx === 0 ? 0 : timedWords[startIdx - 1].start;
+        const nextWord = timedWords[endIdx];
+        const endTime = isLast
+          ? Math.max(timedWords[endIdx - 1].end, audioDuration || timedWords[endIdx - 1].end)
+          : nextWord
+            ? nextWord.start
+            : timedWords[endIdx - 1].end;
+
+        exactDuration = Math.max(1.0, Math.round((endTime - startTime) * 100) / 100);
+      }
+
+      const spokenText = spokenSlice?.map((w) => w.word).join(" ") || s.headline || "";
+      const mood: CharacterMood =
+        s.characterMood && VALID_MOODS.has(s.characterMood)
+          ? s.characterMood
+          : detectMoodFromText(spokenText);
+
+      const cleanTableRows = Array.isArray(s.tableRows)
+        ? s.tableRows
+            .slice(0, 4)
+            .map((r) => ({
+              label: cleanEmotionTags(String(r.label || "বৈশিষ্ট্য")),
+              colA: cleanEmotionTags(String(r.colA || "আগে")),
+              colB: cleanEmotionTags(String(r.colB || "এখন")),
+            }))
+        : undefined;
+
       return {
         id: `cf-scene-${Date.now()}-${idx}`,
         template: tpl,
         emoji: typeof s.emoji === "string" && s.emoji.trim() ? s.emoji.trim().slice(0, 4) : "✨",
-        character: char,
-        duration:
-          typeof s.duration === "number" && s.duration >= 1.5 && s.duration <= 15
-            ? Math.round(s.duration * 10) / 10
-            : 3.8,
+        character: resolvedGlobalChar,
+        characterMood: mood,
+        duration: exactDuration,
         badge: s.badge ? cleanEmotionTags(String(s.badge)) : `SCENE 0${idx + 1}`,
         headline: cleanEmotionTags(String(s.headline || "অ্যানিমেটেড সিন")),
         subtitle: s.subtitle ? cleanEmotionTags(String(s.subtitle)) : undefined,
@@ -234,6 +346,7 @@ Return ONLY valid raw JSON (no markdown fences, no extra text):
           : undefined,
         leftTitle: s.leftTitle ? cleanEmotionTags(String(s.leftTitle)) : undefined,
         rightTitle: s.rightTitle ? cleanEmotionTags(String(s.rightTitle)) : undefined,
+        tableRows: cleanTableRows,
         chartData: Array.isArray(s.chartData)
           ? s.chartData.slice(0, 4).map((d) => ({
               label: String(d.label || "Item"),
@@ -241,17 +354,19 @@ Return ONLY valid raw JSON (no markdown fences, no extra text):
             }))
           : undefined,
         ctaText: s.ctaText ? cleanEmotionTags(String(s.ctaText)) : undefined,
+        spokenWords: spokenSlice,
         showMainAnimation: true,
       };
     });
 
-    if (audioDuration && audioDuration > 2) {
+    // Only scale durations if timedWords were not provided
+    if (!hasTimedWords && audioDuration && audioDuration > 2) {
       const sum = scenes.reduce((acc, s) => acc + s.duration, 0);
       if (sum > 0) {
         const ratio = audioDuration / sum;
         scenes = scenes.map((s) => ({
           ...s,
-          duration: Math.max(1.8, Math.round(s.duration * ratio * 10) / 10),
+          duration: Math.max(1.5, Math.round(s.duration * ratio * 10) / 10),
         }));
       }
     }
@@ -259,7 +374,9 @@ Return ONLY valid raw JSON (no markdown fences, no extra text):
     return NextResponse.json({
       success: true,
       scenes,
+      videoCharacter: resolvedGlobalChar,
       neuronsUsed,
+      model: usedModel,
       engine: "Cloudflare Workers AI",
     });
   } catch (err) {

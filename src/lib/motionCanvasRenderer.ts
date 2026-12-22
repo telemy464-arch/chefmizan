@@ -1,5 +1,6 @@
 import {
   inferVisualsFromText,
+  type CharacterMood,
   type StudioScene,
   type StudioTheme,
   type TextEffectType,
@@ -455,6 +456,8 @@ function drawAmbientVisualSparkles(
 function drawVisualCharacterBadge(params: {
   ctx: CanvasRenderingContext2D;
   character: VisualCharacterType;
+  mood?: CharacterMood;
+  isSpeaking?: boolean;
   emoji: string;
   x: number;
   y: number;
@@ -464,22 +467,42 @@ function drawVisualCharacterBadge(params: {
   enterT: number;
   scale: number;
 }) {
-  const { ctx, character, emoji, x, y, radius, theme, globalTime, enterT, scale } = params;
-  const bob = Math.sin(globalTime * 3.1) * 7 * scale;
-  const pop = Math.max(0.05, easeOutBack(enterT));
-  const cy = y + bob;
+  const {
+    ctx,
+    character,
+    mood = "explaining",
+    isSpeaking = false,
+    emoji,
+    x,
+    y,
+    radius,
+    theme,
+    globalTime,
+    scale,
+  } = params;
+  // Smooth continuous idle bob (does not reset/jump abruptly between scenes!)
+  const bob = Math.sin(globalTime * 2.8) * 5 * scale;
+  const speakBounce = isSpeaking ? Math.abs(Math.sin(globalTime * 14)) * 2.5 * scale : 0;
+  const cy = y + bob - speakBounce;
+  const moodRingColor =
+    mood === "warning"
+      ? "#f59e0b"
+      : mood === "celebrating"
+        ? "#10b981"
+        : mood === "curious"
+          ? "#6366f1"
+          : theme.primary;
 
   ctx.save();
   ctx.translate(x, cy);
-  ctx.scale(pop, pop);
 
-  // Outer pulsing aura ring
-  const pulseR = radius * (1.24 + 0.06 * Math.sin(globalTime * 4));
+  // Voice-synced outer pulsing aura ring
+  const pulseR = radius * (isSpeaking ? 1.24 + 0.1 * Math.abs(Math.sin(globalTime * 12)) : 1.18 + 0.04 * Math.sin(globalTime * 3.5));
   ctx.beginPath();
   ctx.arc(0, 0, pulseR, 0, Math.PI * 2);
-  ctx.strokeStyle = theme.primary;
-  ctx.globalAlpha = 0.28;
-  ctx.lineWidth = 2.5 * scale;
+  ctx.strokeStyle = moodRingColor;
+  ctx.globalAlpha = isSpeaking ? 0.45 : 0.22;
+  ctx.lineWidth = (isSpeaking ? 3.2 : 2.2) * scale;
   ctx.stroke();
 
   // Glass medallion backdrop
@@ -487,29 +510,31 @@ function drawVisualCharacterBadge(params: {
   ctx.beginPath();
   ctx.arc(0, 0, radius, 0, Math.PI * 2);
   const grad = ctx.createLinearGradient(-radius, -radius, radius, radius);
-  grad.addColorStop(0, theme.isLight ? "rgba(255,255,255,0.95)" : "rgba(18, 36, 48, 0.92)");
-  grad.addColorStop(1, theme.isLight ? "rgba(226,232,240,0.95)" : "rgba(8, 16, 28, 0.96)");
+  grad.addColorStop(0, theme.isLight ? "rgba(255,255,255,0.97)" : "rgba(18, 36, 48, 0.94)");
+  grad.addColorStop(1, theme.isLight ? "rgba(226,232,240,0.97)" : "rgba(8, 16, 28, 0.97)");
   ctx.fillStyle = grad;
   ctx.fill();
   ctx.lineWidth = 3 * scale;
-  ctx.strokeStyle = theme.primary;
+  ctx.strokeStyle = moodRingColor;
   ctx.stroke();
 
-  // Blinking eye factor (natural blink every ~3.2s)
+  // Natural blinking eye factor (~every 3.2s)
   const blinkCycle = globalTime % 3.2;
   const eyeScaleY = blinkCycle > 3.05 ? 0.15 : 1;
+  // Voice-synced mouth openness (0..1)
+  const mouthOpen = isSpeaking ? 0.35 + 0.65 * Math.abs(Math.sin(globalTime * 15)) : 0;
 
   if (character === "bot") {
     // Antenna
-    ctx.strokeStyle = theme.primary;
+    ctx.strokeStyle = moodRingColor;
     ctx.lineWidth = 3 * scale;
     ctx.beginPath();
     ctx.moveTo(0, -radius * 0.45);
     ctx.lineTo(0, -radius * 0.72);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(0, -radius * 0.76, 6 * scale, 0, Math.PI * 2);
-    ctx.fillStyle = theme.primary;
+    ctx.arc(0, -radius * 0.76, (isSpeaking ? 7 : 5.5) * scale, 0, Math.PI * 2);
+    ctx.fillStyle = moodRingColor;
     ctx.fill();
 
     // Robot Head
@@ -527,33 +552,46 @@ function drawVisualCharacterBadge(params: {
     ctx.fillStyle = "#0f172a";
     ctx.fill();
 
-    // Glowing blinking eyes
-    ctx.fillStyle = theme.primary;
+    // Glowing blinking eyes (color responds to mood)
+    ctx.fillStyle = moodRingColor;
     ctx.save();
-    ctx.translate(-hw * 0.16, 4 * scale);
+    ctx.translate(-hw * 0.16, 3 * scale);
     ctx.scale(1, eyeScaleY);
     ctx.beginPath();
-    ctx.arc(0, 0, 6.5 * scale, 0, Math.PI * 2);
+    ctx.arc(0, 0, 6.2 * scale, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
     ctx.save();
-    ctx.translate(hw * 0.16, 4 * scale);
+    ctx.translate(hw * 0.16, 3 * scale);
     ctx.scale(1, eyeScaleY);
     ctx.beginPath();
-    ctx.arc(0, 0, 6.5 * scale, 0, Math.PI * 2);
+    ctx.arc(0, 0, 6.2 * scale, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
-    // Friendly digital smile
-    ctx.strokeStyle = theme.secondary;
-    ctx.lineWidth = 2.5 * scale;
-    ctx.beginPath();
-    ctx.arc(0, hh * 0.24, 9 * scale, 0.15 * Math.PI, 0.85 * Math.PI);
-    ctx.stroke();
+    // Voice-synced equalizer mouth on robot
+    if (isSpeaking) {
+      const bars = 5;
+      const bw = 3.2 * scale;
+      const bgap = 3 * scale;
+      const startX = -((bars - 1) * (bw + bgap)) / 2;
+      ctx.fillStyle = moodRingColor;
+      for (let b = 0; b < bars; b++) {
+        const bh = (3 + 7 * Math.abs(Math.sin(globalTime * 16 + b * 1.1))) * scale;
+        drawRoundedRect(ctx, startX + b * (bw + bgap) - bw / 2, hh * 0.24 - bh / 2, bw, bh, 2 * scale);
+        ctx.fill();
+      }
+    } else {
+      ctx.strokeStyle = moodRingColor;
+      ctx.lineWidth = 2.5 * scale;
+      ctx.beginPath();
+      ctx.arc(0, hh * 0.24, 8 * scale, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+    }
   } else if (character === "creator") {
     // Headphone band
-    ctx.strokeStyle = theme.primary;
+    ctx.strokeStyle = moodRingColor;
     ctx.lineWidth = 5 * scale;
     ctx.beginPath();
     ctx.arc(0, -2 * scale, radius * 0.56, Math.PI * 1.05, Math.PI * 1.95);
@@ -578,11 +616,31 @@ function drawVisualCharacterBadge(params: {
     ctx.fill();
 
     // Ear cups
-    ctx.fillStyle = theme.primary;
+    ctx.fillStyle = moodRingColor;
     drawRoundedRect(ctx, -radius * 0.56, -14 * scale, 11 * scale, 24 * scale, 5 * scale);
     ctx.fill();
     drawRoundedRect(ctx, radius * 0.56 - 11 * scale, -14 * scale, 11 * scale, 24 * scale, 5 * scale);
     ctx.fill();
+
+    // Mood-aware eyebrows
+    ctx.strokeStyle = "#1e293b";
+    ctx.lineWidth = 2.2 * scale;
+    ctx.lineCap = "round";
+    if (mood === "curious") {
+      ctx.beginPath();
+      ctx.moveTo(-15 * scale, -12 * scale);
+      ctx.lineTo(-6 * scale, -14 * scale);
+      ctx.moveTo(6 * scale, -10 * scale);
+      ctx.lineTo(15 * scale, -11 * scale);
+      ctx.stroke();
+    } else if (mood === "warning") {
+      ctx.beginPath();
+      ctx.moveTo(-15 * scale, -12 * scale);
+      ctx.lineTo(-6 * scale, -9 * scale);
+      ctx.moveTo(6 * scale, -9 * scale);
+      ctx.lineTo(15 * scale, -12 * scale);
+      ctx.stroke();
+    }
 
     // Eyes
     ctx.fillStyle = "#0f172a";
@@ -601,12 +659,26 @@ function drawVisualCharacterBadge(params: {
     ctx.fill();
     ctx.restore();
 
-    // Smile
-    ctx.strokeStyle = "#b45309";
-    ctx.lineWidth = 2.6 * scale;
-    ctx.beginPath();
-    ctx.arc(0, 4 * scale, 9 * scale, 0.18 * Math.PI, 0.82 * Math.PI);
-    ctx.stroke();
+    // Voice-synced talking mouth + mood expression
+    if (isSpeaking) {
+      ctx.fillStyle = "#991b1b";
+      ctx.beginPath();
+      ctx.ellipse(0, 8 * scale, 7.5 * scale, (2.2 + mouthOpen * 4.5) * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (mood === "warning") {
+      ctx.strokeStyle = "#b45309";
+      ctx.lineWidth = 2.4 * scale;
+      ctx.beginPath();
+      ctx.moveTo(-7 * scale, 9 * scale);
+      ctx.lineTo(7 * scale, 9 * scale);
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = "#b45309";
+      ctx.lineWidth = 2.6 * scale;
+      ctx.beginPath();
+      ctx.arc(0, 4 * scale, (mood === "celebrating" || mood === "excited" ? 10 : 8.5) * scale, 0.16 * Math.PI, 0.84 * Math.PI);
+      ctx.stroke();
+    }
   } else if (character === "rocket") {
     ctx.save();
     ctx.rotate(-0.35 + Math.sin(globalTime * 4) * 0.06);
@@ -760,18 +832,25 @@ export function renderMotionFrame({
   const shouldDrawMain = scene.showMainAnimation !== false || !sceneImage;
   const activeTextEffect: TextEffectType = scene.textEffect || "none";
 
-  // Expressive Character + Glossy Emoji Medallion (only when explicitly chosen by user)
+  // Expressive Consistent Host Character + Voice-Synced Lip-Sync & Mood
   const inferredVisuals = inferVisualsFromText(scene.headline || "", 0);
   const activeCharacter: VisualCharacterType = scene.character || "none";
   const activeEmoji = scene.emoji || inferredVisuals.emoji;
+  const isSpeakingNow = Boolean(
+    scene.spokenWords?.some((w) => globalTime >= w.start - 0.04 && globalTime <= w.end + 0.06)
+  );
 
   if (shouldDrawMain && scene.template !== "green-screen" && activeCharacter !== "none") {
-    const medRadius = (isPortrait ? 46 : 40) * scale;
-    const medX = isPortrait ? cx : width - 92 * scale;
-    const medY = isPortrait ? 120 * scale : 92 * scale;
+    const medRadius = (isPortrait ? 42 : 40) * scale;
+    const medX = width - (isPortrait ? 72 : 88) * scale;
+    const medY = (isPortrait ? 96 : 86) * scale;
+    ctx.save();
+    ctx.globalAlpha = 1; // Keep consistent host rock-steady across scene cuts
     drawVisualCharacterBadge({
       ctx,
       character: activeCharacter,
+      mood: scene.characterMood || "explaining",
+      isSpeaking: isSpeakingNow,
       emoji: activeEmoji,
       x: medX,
       y: medY,
@@ -781,6 +860,7 @@ export function renderMotionFrame({
       enterT,
       scale,
     });
+    ctx.restore();
   }
 
   if (shouldDrawMain) {
@@ -2141,7 +2221,103 @@ export function renderMotionFrame({
       const leftText = scene.items?.[0] || "Hours of manual keyframing & costly tools";
       const rightText = scene.items?.[1] || "Instant AI scenes & 1-click HD export";
       const gap = 24 * scale;
-      const boxStartY = topY + (hLines.length * hSize * 1.25 + 105) * scale;
+      const boxStartY = topY + (hLines.length * hSize * 1.25 + 100) * scale;
+
+      if (scene.tableRows && scene.tableRows.length > 0) {
+        // Animated Studio Comparison Table (Header + Sequential Popping Rows)
+        const tableW = Math.min(contentMaxW, (isPortrait ? 650 : 920) * scale);
+        const tableX = cx - tableW / 2;
+        const headerH = 62 * scale;
+        const rowH = (isPortrait ? 78 : 74) * scale;
+        const rows = scene.tableRows.slice(0, 4);
+        const totalH = headerH + rows.length * rowH + 14 * scale;
+        const col1W = tableW * 0.28;
+        const col2W = tableW * 0.36;
+        const col3W = tableW * 0.36;
+
+        ctx.save();
+        ctx.shadowColor = theme.isLight ? "rgba(15, 23, 42, 0.1)" : "rgba(0, 0, 0, 0.45)";
+        ctx.shadowBlur = 28 * scale;
+        ctx.shadowOffsetY = 12 * scale;
+        drawRoundedRect(ctx, tableX, boxStartY, tableW, totalH, 22 * scale);
+        ctx.fillStyle = theme.isLight ? "#ffffff" : theme.surface;
+        ctx.fill();
+        ctx.restore();
+
+        drawRoundedRect(ctx, tableX, boxStartY, tableW, totalH, 22 * scale);
+        ctx.strokeStyle = theme.surfaceBorder;
+        ctx.lineWidth = 2 * scale;
+        ctx.stroke();
+
+        // Table Header Bar
+        drawRoundedRect(ctx, tableX + 6 * scale, boxStartY + 6 * scale, tableW - 12 * scale, headerH - 6 * scale, 16 * scale);
+        ctx.fillStyle = theme.isLight ? "#f1f5f9" : "rgba(255,255,255,0.06)";
+        ctx.fill();
+
+        const headerFont = Math.round((isPortrait ? 19 : 21) * scale);
+        ctx.font = `800 ${headerFont}px ${FONT_STACK}`;
+        ctx.textBaseline = "middle";
+        ctx.textAlign = "left";
+        ctx.fillStyle = theme.textMuted;
+        ctx.fillText("বিষয়", tableX + 22 * scale, boxStartY + headerH / 2 + 2 * scale);
+
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#ef4444";
+        ctx.fillText(`✕ ${scene.leftTitle || "আগে"}`, tableX + col1W + col2W / 2, boxStartY + headerH / 2 + 2 * scale);
+
+        ctx.fillStyle = "#10b981";
+        ctx.fillText(`✓ ${scene.rightTitle || "এখন"}`, tableX + col1W + col2W + col3W / 2, boxStartY + headerH / 2 + 2 * scale);
+
+        // Sequential Animated Rows
+        rows.forEach((row, rIdx) => {
+          const rt = easeOutBack((sceneElapsed - 0.25 - rIdx * 0.28) / 0.45);
+          const ry = boxStartY + headerH + 6 * scale + rIdx * rowH;
+          ctx.save();
+          ctx.globalAlpha *= clamp01(rt);
+          const slideX = (1 - clamp01(rt)) * 28 * scale;
+
+          // Subtle row divider
+          if (rIdx > 0) {
+            ctx.strokeStyle = theme.surfaceBorder;
+            ctx.lineWidth = 1.2 * scale;
+            ctx.beginPath();
+            ctx.moveTo(tableX + 18 * scale, ry);
+            ctx.lineTo(tableX + tableW - 18 * scale, ry);
+            ctx.stroke();
+          }
+
+          // Highlighted emerald pill behind colB
+          drawRoundedRect(
+            ctx,
+            tableX + col1W + col2W + 8 * scale + slideX,
+            ry + 12 * scale,
+            col3W - 20 * scale,
+            rowH - 24 * scale,
+            12 * scale
+          );
+          ctx.fillStyle = theme.isLight ? "rgba(16, 185, 129, 0.12)" : "rgba(16, 185, 129, 0.18)";
+          ctx.fill();
+
+          const cellFont = Math.round((isPortrait ? 18 : 20) * scale);
+          ctx.font = `800 ${cellFont}px ${FONT_STACK}`;
+          ctx.textBaseline = "middle";
+          ctx.textAlign = "left";
+          ctx.fillStyle = theme.textPrimary;
+          ctx.fillText(row.label, tableX + 22 * scale + slideX, ry + rowH / 2);
+
+          ctx.font = `600 ${Math.round((isPortrait ? 17 : 19) * scale)}px ${FONT_STACK}`;
+          ctx.textAlign = "center";
+          ctx.fillStyle = theme.textMuted;
+          ctx.fillText(row.colA, tableX + col1W + col2W / 2 + slideX, ry + rowH / 2);
+
+          ctx.font = `800 ${Math.round((isPortrait ? 17 : 19) * scale)}px ${FONT_STACK}`;
+          ctx.fillStyle = theme.isLight ? "#047857" : "#34d399";
+          ctx.fillText(row.colB, tableX + col1W + col2W + col3W / 2 + slideX, ry + rowH / 2);
+
+          ctx.restore();
+        });
+        break;
+      }
 
       const panels = [
         {

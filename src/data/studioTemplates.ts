@@ -51,6 +51,13 @@ export type VisualCharacterType =
   | "brain"
   | "trophy";
 
+export type CharacterMood =
+  | "explaining"
+  | "excited"
+  | "curious"
+  | "warning"
+  | "celebrating";
+
 export interface StudioScene {
   id: string;
   template: SceneTemplateType;
@@ -59,6 +66,7 @@ export interface StudioScene {
   codexId?: string;
   emoji?: string;
   character?: VisualCharacterType;
+  characterMood?: CharacterMood;
   duration: number; // seconds
   badge?: string;
   headline: string;
@@ -68,6 +76,7 @@ export interface StudioScene {
   items?: string[];
   leftTitle?: string;
   rightTitle?: string;
+  tableRows?: { label: string; colA: string; colB: string }[];
   chartData?: { label: string; value: number }[];
   ctaText?: string;
   imageUrl?: string;
@@ -514,37 +523,99 @@ export const DEFAULT_INITIAL_SCENES: StudioScene[] = [
   },
 ];
 
+export function detectMoodFromText(text: string): CharacterMood {
+  const lower = text.toLowerCase();
+  if (/\?|কেন|কিভাবে|কীভাবে|জানেন|পারছো না|চাও/.test(lower)) return "curious";
+  if (/কঠিন|সমস্যা|খরচ|ঝামেলা|ভুল|সাবধান|লস|হাজার হাজার|লাগবে না|না পারলে/.test(lower)) {
+    return "warning";
+  }
+  if (/ফ্রি|গিভঅ্যাওয়ে|অফার|ফলো|কমেন্ট|শেয়ার|জেতো|সাকসেস|রেডি|বাম্পার|প্রো|free|win|giveaway/.test(lower)) {
+    return "celebrating";
+  }
+  if (/দ্রুত|১ মিনিট|৯৫%|১০ গুণ|ai|স্মার্ট|অ্যানিমেশন|ম্যাজিক|বুম|fast|pro|instant/.test(lower)) {
+    return "excited";
+  }
+  return "explaining";
+}
+
 export function autoGenerateScenesFromScript(
   script: string,
   totalAudioDuration?: number,
-  pace: AnimationPace = "standard"
+  pace: AnimationPace = "standard",
+  lockedCharacter: VisualCharacterType = "creator",
+  timedWords?: { index: number; start: number; end: number; word: string }[]
 ): StudioScene[] {
   const cleaned = stripEmotionTags(script);
-  const rawLines = cleaned
-    .split(/\n+/)
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0);
 
-  // Split into crisp 7–14 word visual beats so a 1-minute script produces ~12–16 dynamic scenes
-  const chunks: string[] = [];
-  for (const line of rawLines) {
-    const sentences = line
-      .split(/(?<=[.!?।])\s+/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-    for (const s of sentences) {
-      const words = s.split(/\s+/).filter(Boolean);
-      if (words.length > 14) {
-        const mid = Math.ceil(words.length / 2);
-        chunks.push(words.slice(0, mid).join(" "));
-        chunks.push(words.slice(mid).join(" "));
-      } else if (words.length > 0) {
-        chunks.push(s);
+  interface BeatSlice {
+    text: string;
+    words?: { index: number; start: number; end: number; word: string }[];
+    exactDuration?: number;
+  }
+
+  const beats: BeatSlice[] = [];
+
+  // 1. If we have exact timed words from Whisper or Web Audio alignment, partition directly along
+  // sentence punctuation or natural acoustic pauses (>0.32s gap) for 100% voice-to-scene sync!
+  if (timedWords && timedWords.length > 0) {
+    let chunkStart = 0;
+    const minWords = pace === "energetic" ? 5 : 6;
+    const maxWords = pace === "energetic" ? 10 : pace === "caption-focus" ? 15 : 12;
+
+    for (let i = 0; i < timedWords.length; i++) {
+      const w = timedWords[i];
+      const next = timedWords[i + 1];
+      const count = i - chunkStart + 1;
+      const endsSentence = /[.!?।]$/.test(w.word);
+      const bigPause = next ? next.start - w.end >= 0.34 : false;
+      const isLastWord = i === timedWords.length - 1;
+
+      if (
+        isLastWord ||
+        (endsSentence && count >= minWords) ||
+        (bigPause && count >= minWords) ||
+        count >= maxWords
+      ) {
+        const slice = timedWords.slice(chunkStart, i + 1);
+        const startT = chunkStart === 0 ? 0 : timedWords[chunkStart].start;
+        const endT = isLastWord
+          ? Math.max(w.end, totalAudioDuration || w.end)
+          : next
+            ? next.start
+            : w.end;
+        beats.push({
+          text: slice.map((x) => x.word).join(" "),
+          words: slice,
+          exactDuration: Math.max(1.2, Math.round((endT - startT) * 100) / 100),
+        });
+        chunkStart = i + 1;
+      }
+    }
+  } else {
+    const rawLines = cleaned
+      .split(/\n+/)
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
+
+    for (const line of rawLines) {
+      const sentences = line
+        .split(/(?<=[.!?।])\s+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      for (const s of sentences) {
+        const words = s.split(/\s+/).filter(Boolean);
+        if (words.length > 13) {
+          const mid = Math.ceil(words.length / 2);
+          beats.push({ text: words.slice(0, mid).join(" ") });
+          beats.push({ text: words.slice(mid).join(" ") });
+        } else if (words.length > 0) {
+          beats.push({ text: s });
+        }
       }
     }
   }
 
-  if (chunks.length === 0) return DEFAULT_INITIAL_SCENES;
+  if (beats.length === 0) return DEFAULT_INITIAL_SCENES;
 
   const fallbackPool: SceneTemplateType[] = [
     "quote-spotlight",
@@ -559,40 +630,43 @@ export function autoGenerateScenesFromScript(
   ];
 
   const paceMultiplier = pace === "energetic" ? 0.85 : pace === "caption-focus" ? 1.05 : 1.0;
-
   let prevTemplate: SceneTemplateType | null = null;
 
-  const scenes: StudioScene[] = chunks.map((text, idx) => {
+  const scenes: StudioScene[] = beats.map((beat, idx) => {
+    const text = beat.text;
     const id = `scene-${Date.now()}-${idx}`;
     const isFirst = idx === 0;
-    const isLast = idx === chunks.length - 1 && chunks.length > 1;
+    const isLast = idx === beats.length - 1 && beats.length > 1;
     const lower = text.toLowerCase();
-    const numMatch = text.match(/([\d০-৯]+(?:\.[\d০-৯]+)?\s*(?:%|x|X|K|M|B|\+|গুণ|লাখ|কোটি|মিনিট|বছর)?)/);
+    const numMatch = text.match(/([\d০-৯]+(?:\.[\d০-৯]+)?\s*(?:%|x|X|K|M|B|\+|টাকা|৳|গুণ|লাখ|কোটি|মিনিট|বছর|মাস|টি)?)/);
     const visuals = inferVisualsFromText(text, idx);
+    const mood = detectMoodFromText(text);
 
-    // Pick topic-matched template (never repeating twice in a row)
+    // Pick topic-matched template strictly matching what is spoken in THIS exact beat
     let template: SceneTemplateType = "kinetic-text";
     if (isFirst) {
       template = "hero-title";
-    } else if (isLast && /dm|ডিএম|ফলো|follow|subscribe|ক্লিক|যোগাযোগ|কমেন্ট/.test(lower)) {
+    } else if (isLast && /dm|ডিএম|ফলো|follow|subscribe|ক্লিক|যোগাযোগ|কমেন্ট|শেয়ার/.test(lower)) {
       template = "phone-mockup";
     } else if (isLast) {
       template = "cta-outro";
-    } else if (/\?|কেন|কিভাবে|কীভাবে|পারছো না|চাও/.test(lower)) {
+    } else if (/বনাম|vs|তুলনা|আগে|পরে|কিন্তু|হাজার হাজার টাকা|ফ্রি.*pro|pro.*ফ্রি|৯৯ টাকা/.test(lower)) {
+      template = "comparison";
+    } else if (/\?|কেন|কিভাবে|কীভাবে|পারছো না|চাও|জানেন/.test(lower)) {
       template = "quote-spotlight";
-    } else if (/claude|chatgpt|gemini|ai-কে|প্রম্পট|বুঝে যাবে/.test(lower)) {
+    } else if (/claude|chatgpt|gemini|ai-কে|ai নিজেই|স্মার্ট ai|প্রম্পট|বুঝে যাবে/.test(lower)) {
       template = "chat-takeover";
-    } else if (/voice|audio|ভয়েস|মাইক|সাউন্ড|podcast/.test(lower)) {
+    } else if (/voice|audio|ভয়েস|মাইক|সাউন্ড|podcast|রেকর্ড/.test(lower)) {
       template = "orbit-effect";
     } else if (/word-by-word|subtitle|caption|সাবটাইটেল|অ্যানিমেশন/.test(lower)) {
       template = "kinetic-text";
-    } else if (/faceless|channel|page|creator|কাদের|তিনটি|৩টি/.test(lower)) {
+    } else if (/faceless|channel|page|creator|কাদের|তিনটি|৩টি|প্রথমত|দ্বিতীয়ত|তৃতীয়ত/.test(lower)) {
       template = "feature-cards";
-    } else if (/style|consistent|একই|স্টাইল|system|3d/.test(lower)) {
+    } else if (/style|consistent|একই|স্টাইল|system|3d|টেমপ্লেট/.test(lower)) {
       template = "liquid-glass";
-    } else if (/skill|preset|built-in|workflow|pack/.test(lower)) {
+    } else if (/skill|preset|built-in|workflow|pack|টাইমলাইন|ডাউনলোড|hd/.test(lower)) {
       template = "studio-reveal";
-    } else if (/step|ধাপ|প্রথম|তারপর|থেকে|সাজানো/.test(lower)) {
+    } else if (/step|ধাপ|প্রথম|তারপর|থেকে|সাজানো|কাস্টমাইজ/.test(lower)) {
       template = "checklist-pop";
     } else if (numMatch) {
       template = "stat-counter";
@@ -605,12 +679,14 @@ export function autoGenerateScenesFromScript(
     }
     prevTemplate = template;
 
-    const baseDuration = Math.max(
-      2.4,
-      Math.min(6.0, Math.round((text.split(/\s+/).length / 2.5 + 1.5) * paceMultiplier * 10) / 10)
-    );
+    const baseDuration =
+      beat.exactDuration ??
+      Math.max(
+        2.2,
+        Math.min(6.0, Math.round((text.split(/\s+/).length / 2.5 + 1.4) * paceMultiplier * 10) / 10)
+      );
 
-    // Extract a SHORT, punchy 2-4 word visual headline (never dump full sentence!)
+    // Extract a SHORT, punchy 2-4 word visual headline from the EXACT words spoken here
     const commaItems = text
       .split(/[,،•;|—–]/)
       .map((s) => s.trim())
@@ -618,9 +694,9 @@ export function autoGenerateScenesFromScript(
 
     const words = text.replace(/[.,!?।]/g, "").split(/\s+/).filter(Boolean);
     const shortHeadline =
-      words.length <= 4 ? text.replace(/[।.]$/, "") : words.slice(0, 3).join(" ");
+      words.length <= 4 ? text.replace(/[।.]$/, "") : words.slice(0, 4).join(" ");
     const shortSubtitle =
-      words.length > 4 ? words.slice(3, 7).join(" ") : undefined;
+      words.length > 4 ? words.slice(4, 8).join(" ") : undefined;
 
     const chatApp = /claude/i.test(text)
       ? "Claude"
@@ -628,34 +704,60 @@ export function autoGenerateScenesFromScript(
         ? "ChatGPT"
         : /gemini/i.test(text)
           ? "Gemini"
-          : "AI Assistant";
+          : "Chef Mizan AI";
+
+    // Build structured table rows when template is comparison
+    const tableRows =
+      template === "comparison"
+        ? [
+            {
+              label: "সময়",
+              colA: "ঘণ্টার পর ঘণ্টা",
+              colB: "মাত্র ১ মিনিট",
+            },
+            {
+              label: "খরচ",
+              colA: "হাজার হাজার টাকা",
+              colB: "ফ্রি / ৳৯৯ মাসিক",
+            },
+            {
+              label: "দক্ষতা",
+              colA: "কঠিন এডিটিং",
+              colB: "১-ক্লিক স্মার্ট AI",
+            },
+          ]
+        : undefined;
 
     return {
       id,
       template,
       textEffect: "none",
       emoji: visuals.emoji,
-      character: "none",
+      character: lockedCharacter,
+      characterMood: mood,
       duration: baseDuration,
       badge: template === "chat-takeover" ? chatApp : isFirst ? "HOOK" : `SCENE 0${idx + 1}`,
       headline: shortHeadline,
       subtitle: shortSubtitle,
       statValue: numMatch ? numMatch[1].trim() : String(idx + 1),
       statLabel: shortHeadline,
-      leftTitle: words[0] || shortHeadline,
-      rightTitle: words[1] || shortSubtitle || "Template",
+      leftTitle: template === "comparison" ? "আগের পদ্ধতি" : words[0] || shortHeadline,
+      rightTitle: template === "comparison" ? "Chef Mizan AI" : words[1] || shortSubtitle || "স্মার্ট",
+      tableRows,
       items:
         template === "chat-takeover"
-          ? [words.slice(0, 5).join(" "), "বুঝেছি! রেডি করছি ✨"]
+          ? [words.slice(0, 5).join(" "), "বুঝেছি! সিন রেডি ✨"]
           : commaItems.length >= 2
             ? commaItems.slice(0, 4).map((x) => x.split(/\s+/).slice(0, 3).join(" "))
             : [shortHeadline, shortSubtitle || "স্মার্ট ওয়ার্কফ্লো", "প্রো কোয়ালিটি"],
-      ctaText: isLast ? "এখনই DM করো" : undefined,
+      ctaText: isLast ? (/কমেন্ট|comment/i.test(lower) ? 'কমেন্টে লিখুন "PRO"' : "এখনই শুরু করুন") : undefined,
+      spokenWords: beat.words,
       showMainAnimation: true,
     };
   });
 
-  if (totalAudioDuration && totalAudioDuration > 2) {
+  // Only scale if we didn't have exact timedWords
+  if (!timedWords?.length && totalAudioDuration && totalAudioDuration > 2) {
     const currentTotal = scenes.reduce((acc, s) => acc + s.duration, 0);
     if (currentTotal > 0) {
       const ratio = totalAudioDuration / currentTotal;
