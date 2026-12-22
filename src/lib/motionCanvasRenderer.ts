@@ -224,6 +224,8 @@ export interface RenderFrameParams {
   totalDuration: number;
   theme: StudioTheme;
   brandWatermark?: string;
+  sceneImage?: HTMLImageElement | null;
+  showCaptions?: boolean;
 }
 
 export function renderMotionFrame({
@@ -236,6 +238,8 @@ export function renderMotionFrame({
   totalDuration,
   theme,
   brandWatermark,
+  sceneImage,
+  showCaptions = true,
 }: RenderFrameParams) {
   const isPortrait = height > width;
   const scale = isPortrait ? width / 720 : Math.min(width / 1280, height / 720);
@@ -254,7 +258,9 @@ export function renderMotionFrame({
   ctx.globalAlpha = sceneAlpha;
 
   const contentMaxW = width * (isPortrait ? 0.86 : 0.78);
+  const shouldDrawMain = scene.showMainAnimation !== false || !sceneImage;
 
+  if (shouldDrawMain) {
   switch (scene.template) {
     case "hero-title": {
       const badgeY = cy - (isPortrait ? 210 : 145) * scale;
@@ -886,8 +892,91 @@ export function renderMotionFrame({
       break;
     }
   }
+  } // end shouldDrawMain
+
+  // Custom uploaded scene image (full-focus or floating card)
+  if (sceneImage && sceneImage.complete && sceneImage.naturalWidth > 0) {
+    const imgT = easeOutBack(sceneElapsed / 0.55);
+    const maxW = shouldDrawMain ? width * (isPortrait ? 0.52 : 0.32) : width * 0.78;
+    const maxH = shouldDrawMain ? height * (isPortrait ? 0.24 : 0.38) : height * 0.58;
+    const ratio = Math.min(maxW / sceneImage.naturalWidth, maxH / sceneImage.naturalHeight);
+    const drawW = sceneImage.naturalWidth * ratio;
+    const drawH = sceneImage.naturalHeight * ratio;
+    const imgX = shouldDrawMain ? (isPortrait ? cx - drawW / 2 : width - drawW - 44 * scale) : cx - drawW / 2;
+    const imgY = shouldDrawMain ? (isPortrait ? height - drawH - 185 * scale : 52 * scale) : cy - drawH / 2 - 20 * scale;
+
+    ctx.save();
+    ctx.globalAlpha *= clamp01(imgT);
+    drawRoundedRect(ctx, imgX, imgY, drawW, drawH, 20 * scale);
+    ctx.clip();
+    ctx.drawImage(sceneImage, imgX, imgY, drawW, drawH);
+    ctx.restore();
+
+    ctx.save();
+    ctx.globalAlpha *= clamp01(imgT);
+    drawRoundedRect(ctx, imgX, imgY, drawW, drawH, 20 * scale);
+    ctx.strokeStyle = theme.surfaceBorder;
+    ctx.lineWidth = 2.5 * scale;
+    ctx.stroke();
+    ctx.restore();
+  }
 
   ctx.restore();
+
+  // Word-by-word animated bottom subtitles (like Clean Explainer / Caption Focus)
+  if (showCaptions && scene.spokenWords && scene.spokenWords.length > 0) {
+    const visibleWords = scene.spokenWords.filter((w) => !/^\[.*\]$/.test(w.word));
+    if (visibleWords.length > 0) {
+      // Find active word index based on globalTime (fallback to proportional sceneElapsed)
+      let activeIdx = visibleWords.findIndex(
+        (w) => globalTime >= w.start && globalTime <= w.end + 0.15
+      );
+      if (activeIdx === -1) {
+        const progressRatio = clamp01(sceneElapsed / Math.max(0.5, scene.duration));
+        activeIdx = Math.min(
+          visibleWords.length - 1,
+          Math.floor(progressRatio * visibleWords.length)
+        );
+      }
+
+      // Show a clean 4-word sliding window around activeIdx
+      const windowSize = isPortrait ? 4 : 6;
+      const chunkStart = Math.floor(activeIdx / windowSize) * windowSize;
+      const chunk = visibleWords.slice(chunkStart, chunkStart + windowSize);
+
+      const capFontSize = Math.round((isPortrait ? 30 : 28) * scale);
+      ctx.save();
+      ctx.font = `800 ${capFontSize}px ${FONT_STACK}`;
+      const fullLine = chunk.map((w) => w.word).join(" ");
+      const totalW = ctx.measureText(fullLine).width;
+      const capY = height - (isPortrait ? 105 : 64) * scale;
+
+      // Subtle pill backdrop for crisp legibility on any background
+      const padX = 24 * scale;
+      const pillH = capFontSize * 1.75;
+      drawRoundedRect(ctx, cx - totalW / 2 - padX, capY - pillH / 2, totalW + padX * 2, pillH, 16 * scale);
+      ctx.fillStyle = theme.isLight ? "rgba(15, 23, 42, 0.08)" : "rgba(0, 0, 0, 0.48)";
+      ctx.fill();
+
+      let curX = cx - totalW / 2;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      const spaceW = ctx.measureText(" ").width;
+
+      chunk.forEach((w, i) => {
+        const isCurrent = chunkStart + i === activeIdx;
+        const ww = ctx.measureText(w.word).width;
+        ctx.fillStyle = isCurrent
+          ? theme.primary
+          : theme.isLight
+            ? "#0f172a"
+            : "#f1f5f9";
+        ctx.fillText(w.word, curX, capY + 1);
+        curX += ww + spaceW;
+      });
+      ctx.restore();
+    }
+  }
 
   // Optional subtle brand label (top-left)
   if (brandWatermark) {

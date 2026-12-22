@@ -17,6 +17,8 @@ export type AnimationPace = "standard" | "energetic" | "caption-focus";
 export interface StudioScene {
   id: string;
   template: SceneTemplateType;
+  altTemplate?: SceneTemplateType;
+  codexId?: string;
   duration: number; // seconds
   badge?: string;
   headline: string;
@@ -28,6 +30,9 @@ export interface StudioScene {
   rightTitle?: string;
   chartData?: { label: string; value: number }[];
   ctaText?: string;
+  imageUrl?: string;
+  showMainAnimation?: boolean;
+  spokenWords?: { index: number; start: number; end: number; word: string }[];
 }
 
 export interface StudioTheme {
