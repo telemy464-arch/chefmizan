@@ -42,6 +42,8 @@ import {
   MessageSquareCode,
   ClipboardPaste,
   Subtitles,
+  Crown,
+  Lock,
 } from "lucide-react";
 import {
   StudioScene,
@@ -56,9 +58,14 @@ import {
   SAMPLE_SCRIPTS,
   DEFAULT_INITIAL_SCENES,
   autoGenerateScenesFromScript,
+  isThemePro,
+  isTemplatePro,
+  isTextEffectPro,
 } from "@/data/studioTemplates";
 import { renderMotionFrame } from "@/lib/motionCanvasRenderer";
 import CapCutEditorWorkspace from "@/components/CapCutEditorWorkspace";
+import ProUpgradeModal from "@/components/ProUpgradeModal";
+import { useStudioAuth } from "@/components/StudioAuthProvider";
 import {
   buildWordList,
   buildDirectorPrompt,
@@ -66,7 +73,6 @@ import {
   CHAT_AI_PROVIDERS,
   ChatAIProvider,
 } from "@/lib/studioLoomEngine";
-import { getStudioSession, clearStudioSession, StudioSession } from "@/lib/studioSession";
 
 const CF_ACCOUNT_STORAGE_KEY = "motion_studio_cf_account_id";
 const CF_TOKEN_STORAGE_KEY = "motion_studio_cf_api_token";
@@ -262,6 +268,25 @@ export interface VideoStudioClientProps {
 export default function VideoStudioClient({
   onNavigateTab,
 }: VideoStudioClientProps) {
+  // Firebase Auth + Firestore Quota & Pro State
+  const {
+    user,
+    isPro,
+    isAdmin,
+    todayExports,
+    dailyLimit,
+    canExport,
+    signOut: signOutGoogle,
+    consumeExportQuota,
+  } = useStudioAuth();
+  const [proModalOpen, setProModalOpen] = useState<boolean>(false);
+  const [proModalReason, setProModalReason] = useState<string>("");
+
+  const openProModal = useCallback((reason?: string) => {
+    setProModalReason(reason || "");
+    setProModalOpen(true);
+  }, []);
+
   // 5-Step Wizard state
   const [activeStep, setActiveStep] = useState<number>(1);
   const [projectCode] = useState<string>("CMZ1");
@@ -269,7 +294,7 @@ export default function VideoStudioClient({
   // Step 1: Voice, Script, Format, Look
   const [script, setScript] = useState(SAMPLE_SCRIPTS.bn);
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>("9:16");
-  const [themeId, setThemeId] = useState<string>("pro-emerald");
+  const [themeId, setThemeId] = useState<string>("bold-kinetic");
   const [showStyleGallery, setShowStyleGallery] = useState<boolean>(true);
   const [animationPace, setAnimationPace] = useState<AnimationPace>("standard");
   const [brandWatermark, setBrandWatermark] = useState<string>("");
@@ -326,15 +351,13 @@ export default function VideoStudioClient({
   const [cfApiToken, setCfApiToken] = useState<string>("");
   const [neuronsUsedToday, setNeuronsUsedToday] = useState<number>(0);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
-  const [studioSession, setStudioSessionState] = useState<StudioSession | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const lastTickRef = useRef<number>(0);
 
-  // Load saved Cloudflare credentials, daily neuron counter & zero-data login session
+  // Load saved Cloudflare credentials & daily neuron counter
   useEffect(() => {
-    setStudioSessionState(getStudioSession());
     try {
       setCfAccountId(localStorage.getItem(CF_ACCOUNT_STORAGE_KEY) || "");
       setCfApiToken(localStorage.getItem(CF_TOKEN_STORAGE_KEY) || "");
@@ -474,12 +497,12 @@ export default function VideoStudioClient({
         globalTime: t,
         totalDuration,
         theme: activeTheme,
-        brandWatermark: brandWatermark.trim() || undefined,
+        brandWatermark: isPro ? brandWatermark.trim() || undefined : "Chef Mizan Pro",
         sceneImage: sceneImg,
         showCaptions,
       });
     },
-    [getSceneAtTime, dimensions, totalDuration, activeTheme, brandWatermark, showCaptions]
+    [getSceneAtTime, dimensions, totalDuration, activeTheme, brandWatermark, showCaptions, isPro]
   );
 
   useEffect(() => {
@@ -991,16 +1014,48 @@ export default function VideoStudioClient({
     setScenes(next);
   };
 
-  // === HD BROWSER VIDEO EXPORT ===
+  // === HD BROWSER VIDEO EXPORT (STRICT FIRESTORE 2/DAY FREE LIMIT + PRO KEY GATE) ===
   const handleExportVideo = async () => {
     const canvas = canvasRef.current;
     if (!canvas || isExporting || totalDuration <= 0) return;
+
+    // 1. Require verified Google (Gmail) sign-in
+    if (!user) {
+      openProModal(
+        "ভিডিও এক্সপোর্ট করতে প্রথমে আসল Google (Gmail) অ্যাকাউন্ট দিয়ে লগইন করুন। প্রতিদিন ২টি ফ্রি ভিডিও পাবেন!"
+      );
+      return;
+    }
+
+    // 2. Block Free export if project uses Pro theme/template/text effect
+    if (!isPro) {
+      const hasProTheme = isThemePro(themeId);
+      const hasProScene = scenes.some(
+        (s) => isTemplatePro(s.template) || (s.textEffect ? isTextEffectPro(s.textEffect) : false)
+      );
+      if (hasProTheme || hasProScene) {
+        openProModal(
+          "আপনার প্রজেক্টে PRO থিম বা টেমপ্লেট ব্যবহৃত হয়েছে। এক্সপোর্ট করতে Pro License Key দিন (৳৯৯/মাস) অথবা ফ্রি টেমপ্লেট বেছে নিন।"
+        );
+        return;
+      }
+    }
 
     if (typeof MediaRecorder === "undefined") {
       setStatusBanner({
         type: "error",
         text: "আপনার ব্রাউজারে ভিডিও এক্সপোর্ট সাপোর্ট নেই। Chrome বা Edge ব্যবহার করুন।",
       });
+      return;
+    }
+
+    // 3. Strictly verify & increment server-side Firestore daily export quota (cannot bypass via cache/incognito!)
+    const quotaRes = await consumeExportQuota();
+    if (!quotaRes.ok) {
+      openProModal(
+        quotaRes.message ||
+          "আজকের ২টি ফ্রি ভিডিও লিমিট শেষ! আনলিমিটেড ভিডিওর জন্য অ্যাডমিনের দেওয়া Pro License Key দিন।"
+      );
       return;
     }
 
@@ -1233,31 +1288,61 @@ export default function VideoStudioClient({
               </span>
             </button>
 
-            <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0b1f19] border border-[#1d3e33] text-[11px] font-bold text-slate-200">
-              <span>ফ্রি • আনলিমিটেড</span>
-              <span className="px-1.5 py-0.5 rounded-full bg-[#d4e82a] text-[#05140f] text-[10px] font-black">
-                ১০০%
+            {isPro ? (
+              <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-400/15 border border-amber-400/40 text-[11px] font-black text-amber-300">
+                <Crown className="w-3.5 h-3.5" />
+                <span>PRO • আনলিমিটেড</span>
               </span>
-            </span>
-
-            {studioSession ? (
+            ) : (
               <button
                 type="button"
-                onClick={() => {
-                  clearStudioSession();
-                  setStudioSessionState(null);
-                }}
-                title={`${studioSession.label} — ক্লিক করলে লগআউট হবে`}
-                className="w-8 h-8 rounded-full bg-emerald-600/30 hover:bg-rose-950/70 border border-emerald-500/40 text-emerald-200 hover:text-rose-200 text-xs font-black flex items-center justify-center transition"
+                onClick={() => openProModal()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0b1f19] hover:bg-amber-400/15 border border-amber-400/35 text-[11px] font-bold text-amber-200 transition"
               >
-                {studioSession.label.charAt(0).toUpperCase()}
+                <Crown className="w-3.5 h-3.5 text-amber-300" />
+                <span>
+                  {user ? `ফ্রি: ${todayExports}/${dailyLimit}` : `ফ্রি: ০/${dailyLimit}`}
+                </span>
+                <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-[#05140f] text-[10px] font-black">
+                  Pro Key
+                </span>
+              </button>
+            )}
+
+            {isAdmin && (
+              <Link
+                href="/dashboard"
+                className="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-emerald-950/80 border border-emerald-500/40 text-[11px] font-bold text-emerald-200 hover:bg-emerald-900/70 transition"
+              >
+                <KeyRound className="w-3 h-3" />
+                Admin Keys
+              </Link>
+            )}
+
+            {user ? (
+              <button
+                type="button"
+                onClick={() => void signOutGoogle()}
+                title={`${user.email} — ক্লিক করলে লগআউট হবে`}
+                className="w-8 h-8 rounded-full bg-emerald-600/30 hover:bg-rose-950/70 border border-emerald-500/40 text-emerald-200 hover:text-rose-200 text-xs font-black flex items-center justify-center overflow-hidden transition"
+              >
+                {user.photoURL ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={user.photoURL}
+                    alt={user.displayName || "User"}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  (user.displayName || user.email || "U").charAt(0).toUpperCase()
+                )}
               </button>
             ) : (
               <Link
                 href="/login"
                 className="px-3 py-1.5 rounded-full bg-white hover:bg-[#d4e82a] text-[#05140f] text-xs font-black transition"
               >
-                লগইন
+                Google লগইন
               </Link>
             )}
           </div>
@@ -1574,22 +1659,39 @@ export default function VideoStudioClient({
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                     {STUDIO_THEMES.map((theme) => {
                       const isSelected = theme.id === themeId;
+                      const locked = Boolean(theme.isPro && !isPro);
                       return (
                         <button
                           key={theme.id}
                           type="button"
-                          onClick={() => setThemeId(theme.id)}
+                          onClick={() => {
+                            if (locked) {
+                              openProModal(
+                                `"${theme.name}" একটি PRO ভিজ্যুয়াল থিম। আনলক করতে Pro License Key দিন (৳৯৯/মাস)।`
+                              );
+                              return;
+                            }
+                            setThemeId(theme.id);
+                          }}
                           className={`group rounded-2xl overflow-hidden border text-left transition flex flex-col bg-[#061510] ${
                             isSelected
                               ? "border-[#d4e82a] ring-2 ring-[#d4e82a]/60 shadow-xl"
-                              : "border-[#1b3a30] hover:border-[#346958]"
+                              : locked
+                                ? "border-amber-400/30 hover:border-amber-400/70"
+                                : "border-[#1b3a30] hover:border-[#346958]"
                           }`}
                         >
                           <div className="relative aspect-[9/13] w-full overflow-hidden">
                             <StylePreviewArtwork theme={theme} />
-                            <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-[#d4e82a] text-[#05140f] text-[10px] font-black shadow">
-                              ★ ফ্রি প্রো
-                            </span>
+                            {locked ? (
+                              <span className="absolute top-3 left-3 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-400 text-[#05140f] text-[10px] font-black shadow">
+                                <Lock className="w-3 h-3" /> PRO
+                              </span>
+                            ) : (
+                              <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-[#d4e82a] text-[#05140f] text-[10px] font-black shadow">
+                                {theme.isPro ? "★ PRO আনলকড" : "✓ ফ্রি"}
+                              </span>
+                            )}
                             {isSelected && (
                               <span className="absolute top-3 right-3 w-6 h-6 rounded-full bg-white text-[#05140f] flex items-center justify-center shadow-md">
                                 <Check className="w-3.5 h-3.5 stroke-[3]" />
@@ -2144,6 +2246,8 @@ export default function VideoStudioClient({
             handleDeleteScene={handleDeleteScene}
             handleMoveScene={handleMoveScene}
             handleSceneImageUpload={handleSceneImageUpload}
+            isPro={isPro}
+            onRequestProUpgrade={openProModal}
             onGoToExport={() => {
               setIsPlaying(false);
               setActiveStep(5);
@@ -2152,15 +2256,29 @@ export default function VideoStudioClient({
         )}
 
         {/* ================================================================
-            STEP 5: ডাউনলোড (ফাইনাল HD ভিডিও এক্সপোর্ট — ১০০% ফ্রি)
+            STEP 5: ডাউনলোড (ফাইনাল HD ভিডিও এক্সপোর্ট — দৈনিক ২টি ফ্রি / PRO আনলিমিটেড)
             ================================================================ */}
         {activeStep === 5 && (
           <div className="max-w-3xl mx-auto space-y-5">
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-black text-white">ভিডিও ডাউনলোড করো</h1>
-              <p className="text-xs sm:text-sm text-slate-400 mt-1">
-                কোনো ওয়াটারমার্ক ছাড়াই সরাসরি তোমার ডিভাইসে HD ভিডিও ডাউনলোড হবে — ১০০% ফ্রি।
-              </p>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="text-2xl sm:text-3xl font-black text-white">ভিডিও ডাউনলোড করো</h1>
+                <p className="text-xs sm:text-sm text-slate-400 mt-1">
+                  {isPro
+                    ? "PRO প্ল্যান অ্যাক্টিভ — আনলিমিটেড HD এক্সপোর্ট, কোনো ওয়াটারমার্ক থাকবে না।"
+                    : `ফ্রি প্ল্যানে প্রতিদিন ${dailyLimit}টি HD ভিডিও (আজ ব্যবহৃত: ${todayExports}/${dailyLimit}) — কোনায় খুব ছোট্ট ওয়াটারমার্ক থাকবে।`}
+                </p>
+              </div>
+              {!isPro && (
+                <button
+                  type="button"
+                  onClick={() => openProModal()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400/15 border border-amber-400/40 px-3.5 py-2 text-xs font-extrabold text-amber-300 hover:bg-amber-400 hover:text-[#05140f] transition"
+                >
+                  <Crown className="w-4 h-4" />
+                  Pro Key দিয়ে আনলক (৳৯৯/মাস)
+                </button>
+              )}
             </div>
 
             <div className="bg-[#091c16] border border-[#19382e] rounded-2xl p-5 space-y-5">
@@ -2179,18 +2297,33 @@ export default function VideoStudioClient({
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1.5">
-                  নিজের চ্যানেল নাম / ওয়াটারমার্ক (ঐচ্ছিক — খালি রাখলে কোনো ওয়াটারমার্ক থাকবে না)
-                </label>
-                <input
-                  type="text"
-                  value={brandWatermark}
-                  onChange={(e) => setBrandWatermark(e.target.value)}
-                  placeholder="যেমন: @YourChannel (খালি রাখলে একদম ক্লিন ভিডিও)"
-                  className="w-full bg-[#061510] border border-[#1c3b30] rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-[#d4e82a]"
-                />
-              </div>
+              {isPro ? (
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1.5">
+                    নিজের চ্যানেল নাম / ওয়াটারমার্ক (ঐচ্ছিক — খালি রাখলে একদম ক্লিন ভিডিও)
+                  </label>
+                  <input
+                    type="text"
+                    value={brandWatermark}
+                    onChange={(e) => setBrandWatermark(e.target.value)}
+                    placeholder="যেমন: @YourChannel (খালি রাখলে কোনো ওয়াটারমার্ক থাকবে না)"
+                    className="w-full bg-[#061510] border border-[#1c3b30] rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-[#d4e82a]"
+                  />
+                </div>
+              ) : (
+                <div className="rounded-xl border border-emerald-500/20 bg-[#061510] px-4 py-3 text-xs text-slate-300 flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    ফ্রি ভিডিওর নিচের ডান কোনায় একদম ছোট্ট <strong className="text-lime-300">Chef Mizan Pro</strong> ওয়াটারমার্ক থাকবে (কোয়ালিটি নষ্ট হবে না)।
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => openProModal("ওয়াটারমার্ক রিমুভ ও আনলিমিটেড ভিডিওর জন্য Pro Key দিন।")}
+                    className="text-amber-300 font-bold underline hover:text-amber-200"
+                  >
+                    ওয়াটারমার্ক সরাতে PRO নাও →
+                  </button>
+                </div>
+              )}
 
               {isExporting && (
                 <div className="space-y-1.5">
@@ -2228,10 +2361,24 @@ export default function VideoStudioClient({
                       <Loader2 className="w-4 h-4 animate-spin" />
                       <span>রেন্ডার হচ্ছে ({exportProgress}%)...</span>
                     </>
+                  ) : !user ? (
+                    <>
+                      <Lock className="w-4 h-4" />
+                      <span>Google লগইন করে ডাউনলোড করো</span>
+                    </>
+                  ) : !canExport ? (
+                    <>
+                      <KeyRound className="w-4 h-4" />
+                      <span>লিমিট শেষ — Pro Key দিয়ে ডাউনলোড করো</span>
+                    </>
                   ) : (
                     <>
                       <Download className="w-4 h-4" />
-                      <span>HD ভিডিও ডাউনলোড করো (১০০% ফ্রি)</span>
+                      <span>
+                        {isPro
+                          ? "HD ভিডিও ডাউনলোড করো (PRO)"
+                          : `HD ভিডিও ডাউনলোড করো (ফ্রি ${todayExports}/${dailyLimit})`}
+                      </span>
                     </>
                   )}
                 </button>
@@ -2240,6 +2387,13 @@ export default function VideoStudioClient({
           </div>
         )}
       </main>
+
+      {/* PRO UPGRADE & LICENSE KEY MODAL */}
+      <ProUpgradeModal
+        open={proModalOpen}
+        reason={proModalReason}
+        onClose={() => setProModalOpen(false)}
+      />
 
       {/* CLOUDFLARE FREE AI KEY SETUP MODAL */}
       {showCfModal && (

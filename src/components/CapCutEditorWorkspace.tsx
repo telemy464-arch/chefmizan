@@ -25,6 +25,8 @@ import {
   ArrowRight,
   Film,
   Layers,
+  Crown,
+  Lock,
 } from "lucide-react";
 import {
   StudioScene,
@@ -35,6 +37,8 @@ import {
   TEMPLATE_CATALOG,
   TEXT_EFFECT_CATALOG,
   ASPECT_DIMENSIONS,
+  isTemplatePro,
+  isTextEffectPro,
 } from "@/data/studioTemplates";
 
 function formatTime(sec: number): string {
@@ -80,6 +84,8 @@ export interface CapCutEditorWorkspaceProps {
   handleMoveScene: (dir: -1 | 1) => void;
   handleSceneImageUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onGoToExport: () => void;
+  isPro: boolean;
+  onRequestProUpgrade: (reason: string) => void;
 }
 
 export default function CapCutEditorWorkspace({
@@ -118,6 +124,8 @@ export default function CapCutEditorWorkspace({
   handleMoveScene,
   handleSceneImageUpload,
   onGoToExport,
+  isPro,
+  onRequestProUpgrade,
 }: CapCutEditorWorkspaceProps) {
   const [leftTab, setLeftTab] = useState<"effects" | "text" | "styles" | "media">("effects");
   const [effectSearch, setEffectSearch] = useState("");
@@ -215,25 +223,42 @@ export default function CapCutEditorWorkspace({
               <div className="flex-1 overflow-y-auto grid grid-cols-2 gap-2 pr-0.5">
                 {filteredTemplates.map((tpl) => {
                   const isActive = selectedScene?.template === tpl.id;
+                  const locked = Boolean(tpl.isPro && !isPro);
                   return (
                     <div
                       key={tpl.id}
                       className={`rounded-xl border p-2.5 flex flex-col justify-between gap-2 transition ${
                         isActive
                           ? "bg-[#123025] border-[#d4e82a]"
-                          : "bg-[#05120e] border-[#18382d] hover:border-[#2c5c4b]"
+                          : locked
+                            ? "bg-[#05120e] border-amber-400/25 hover:border-amber-400/60"
+                            : "bg-[#05120e] border-[#18382d] hover:border-[#2c5c4b]"
                       }`}
                     >
                       <button
                         type="button"
-                        onClick={() => updateSelectedScene({ template: tpl.id })}
+                        onClick={() => {
+                          if (locked) {
+                            onRequestProUpgrade(
+                              `"${tpl.label}" একটি PRO ইফেক্ট। আনলক করতে Pro License Key দিন (৳৯৯/মাস)।`
+                            );
+                            return;
+                          }
+                          updateSelectedScene({ template: tpl.id });
+                        }}
                         className="text-left space-y-1"
                       >
                         <div className="flex items-center justify-between gap-1">
                           <span className="text-[11px] font-bold text-white leading-tight line-clamp-1">
                             {tpl.label}
                           </span>
-                          {isActive && <Check className="w-3 h-3 text-[#d4e82a] flex-shrink-0" />}
+                          {locked ? (
+                            <span className="inline-flex items-center gap-0.5 rounded bg-amber-400/20 px-1 py-0.5 text-[8px] font-black text-amber-300 flex-shrink-0">
+                              <Lock className="w-2.5 h-2.5" /> PRO
+                            </span>
+                          ) : (
+                            isActive && <Check className="w-3 h-3 text-[#d4e82a] flex-shrink-0" />
+                          )}
                         </div>
                         <p className="text-[9px] text-slate-400 line-clamp-2 leading-snug">
                           {tpl.shortDesc}
@@ -241,16 +266,33 @@ export default function CapCutEditorWorkspace({
                       </button>
 
                       <div className="flex items-center justify-between pt-1 border-t border-[#143026]">
-                        <span className="text-[9px] text-emerald-400 font-semibold">
-                          {tpl.category === "Pro Effects" ? "★ Pro" : tpl.category.split(" ")[0]}
+                        <span
+                          className={`text-[9px] font-semibold ${
+                            tpl.isPro ? "text-amber-300" : "text-emerald-400"
+                          }`}
+                        >
+                          {tpl.isPro ? "★ PRO" : "ফ্রি"}
                         </span>
                         <button
                           type="button"
-                          onClick={() => handleAddSceneWithTemplate(tpl.id)}
+                          onClick={() => {
+                            if (locked) {
+                              onRequestProUpgrade(
+                                `"${tpl.label}" ক্লিপ যোগ করতে Pro License Key দিন (৳৯৯/মাস)।`
+                              );
+                              return;
+                            }
+                            handleAddSceneWithTemplate(tpl.id);
+                          }}
                           title="টাইমলাইনে নতুন ক্লিপ হিসেবে যোগ করো"
-                          className="px-1.5 py-0.5 rounded bg-[#0f2920] hover:bg-[#d4e82a] text-[#d4e82a] hover:text-[#05140f] text-[9px] font-black inline-flex items-center gap-0.5 transition"
+                          className={`px-1.5 py-0.5 rounded text-[9px] font-black inline-flex items-center gap-0.5 transition ${
+                            locked
+                              ? "bg-amber-400/15 text-amber-300 hover:bg-amber-400 hover:text-[#05140f]"
+                              : "bg-[#0f2920] hover:bg-[#d4e82a] text-[#d4e82a] hover:text-[#05140f]"
+                          }`}
                         >
-                          <Plus className="w-2.5 h-2.5" /> ক্লিপ
+                          {locked ? <Crown className="w-2.5 h-2.5" /> : <Plus className="w-2.5 h-2.5" />}{" "}
+                          ক্লিপ
                         </button>
                       </div>
                     </div>
@@ -264,30 +306,47 @@ export default function CapCutEditorWorkspace({
           {leftTab === "text" && (
             <div className="flex-1 overflow-y-auto space-y-2 pr-0.5">
               <p className="text-[11px] text-slate-400 px-0.5">
-                যেকোনো ক্লিপে ম্যানুয়ালি টেক্সট অ্যানিমেশন বসাও (Mixkit + Word-by-Word প্রিসেট):
+                যেকোনো ক্লিপে ম্যানুয়ালি টেক্সট অ্যানিমেশন বসাও (ফ্রি + PRO প্রিসেট):
               </p>
               {TEXT_EFFECT_CATALOG.map((fx) => {
                 const isActive = (selectedScene?.textEffect || "none") === fx.id;
+                const locked = Boolean(fx.isPro && !isPro);
                 return (
                   <div
                     key={fx.id}
                     className={`rounded-xl border p-3 transition space-y-2 ${
                       isActive
                         ? "bg-[#123025] border-[#d4e82a]"
-                        : "bg-[#05120e] border-[#18382d] hover:border-[#2c5c4b]"
+                        : locked
+                          ? "bg-[#05120e] border-amber-400/25 hover:border-amber-400/60"
+                          : "bg-[#05120e] border-[#18382d] hover:border-[#2c5c4b]"
                     }`}
                   >
                     <button
                       type="button"
-                      onClick={() => updateSelectedScene({ textEffect: fx.id })}
+                      onClick={() => {
+                        if (locked) {
+                          onRequestProUpgrade(
+                            `"${fx.name}" একটি PRO টেক্সট ইফেক্ট। আনলক করতে Pro Key দিন।`
+                          );
+                          return;
+                        }
+                        updateSelectedScene({ textEffect: fx.id });
+                      }}
                       className="w-full text-left"
                     >
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-bold text-white">{fx.name}</span>
-                        {isActive && (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#d4e82a] text-[#05140f] font-black">
-                            চালু
+                        {locked ? (
+                          <span className="inline-flex items-center gap-0.5 text-[9px] px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 font-black">
+                            <Lock className="w-2.5 h-2.5" /> PRO
                           </span>
+                        ) : (
+                          isActive && (
+                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#d4e82a] text-[#05140f] font-black">
+                              চালু
+                            </span>
+                          )
                         )}
                       </div>
                       <div className="text-[10px] text-[#d4e82a] font-semibold mt-0.5">
@@ -298,10 +357,18 @@ export default function CapCutEditorWorkspace({
 
                     <button
                       type="button"
-                      onClick={() => applyTextEffectToAll(fx.id)}
+                      onClick={() => {
+                        if (locked) {
+                          onRequestProUpgrade(
+                            `"${fx.name}" সব ক্লিপে বসাতে Pro License Key দিন।`
+                          );
+                          return;
+                        }
+                        applyTextEffectToAll(fx.id);
+                      }}
                       className="w-full py-1 rounded-lg bg-[#0d241c] hover:bg-[#173c30] border border-[#1f4438] text-[10px] font-bold text-slate-300 hover:text-white transition"
                     >
-                      সব ক্লিপে এই টেক্সট ইফেক্ট দাও
+                      {locked ? "PRO আনলক করে ব্যবহার করো" : "সব ক্লিপে এই টেক্সট ইফেক্ট দাও"}
                     </button>
                   </div>
                 );
@@ -314,25 +381,41 @@ export default function CapCutEditorWorkspace({
             <div className="flex-1 overflow-y-auto grid grid-cols-2 gap-2 pr-0.5">
               {STUDIO_THEMES.map((t) => {
                 const isSel = t.id === themeId;
+                const locked = Boolean(t.isPro && !isPro);
                 return (
                   <button
                     key={t.id}
                     type="button"
-                    onClick={() => setThemeId(t.id)}
+                    onClick={() => {
+                      if (locked) {
+                        onRequestProUpgrade(
+                          `"${t.name}" একটি PRO ভিজ্যুয়াল থিম। আনলক করতে Pro License Key দিন।`
+                        );
+                        return;
+                      }
+                      setThemeId(t.id);
+                    }}
                     className={`p-2.5 rounded-xl border text-left transition flex flex-col justify-between gap-2 ${
                       isSel
                         ? "bg-[#123025] border-[#d4e82a]"
-                        : "bg-[#05120e] border-[#18382d] hover:border-[#2c5c4b]"
+                        : locked
+                          ? "bg-[#05120e] border-amber-400/25 hover:border-amber-400/60"
+                          : "bg-[#05120e] border-[#18382d] hover:border-[#2c5c4b]"
                     }`}
                   >
                     <div
-                      className="h-14 w-full rounded-lg border border-white/15 flex items-center justify-center text-xs font-black"
+                      className="relative h-14 w-full rounded-lg border border-white/15 flex items-center justify-center text-xs font-black"
                       style={{
                         background: `linear-gradient(135deg, ${t.bgStart}, ${t.bgEnd})`,
                         color: t.primary,
                       }}
                     >
                       {t.previewStat || "Aa"}
+                      {locked && (
+                        <span className="absolute top-1 right-1 inline-flex items-center gap-0.5 rounded bg-amber-400 px-1 py-0.5 text-[8px] font-black text-[#05140f]">
+                          <Lock className="w-2 h-2" /> PRO
+                        </span>
+                      )}
                     </div>
                     <div className="text-[11px] font-bold text-white truncate">{t.name}</div>
                   </button>
@@ -613,13 +696,21 @@ export default function CapCutEditorWorkspace({
                 </label>
                 <select
                   value={selectedScene.textEffect || "none"}
-                  onChange={(e) =>
-                    updateSelectedScene({ textEffect: e.target.value as TextEffectType })
-                  }
+                  onChange={(e) => {
+                    const nextFx = e.target.value as TextEffectType;
+                    if (!isPro && isTextEffectPro(nextFx)) {
+                      onRequestProUpgrade(
+                        "এটি একটি PRO টেক্সট ইফেক্ট। আনলক করতে Pro License Key দিন (৳৯৯/মাস)।"
+                      );
+                      return;
+                    }
+                    updateSelectedScene({ textEffect: nextFx });
+                  }}
                   className="w-full bg-[#05120e] border border-[#1c3b30] rounded-xl px-2.5 py-2 text-xs text-[#d4e82a] font-bold focus:outline-none focus:border-[#d4e82a]"
                 >
                   {TEXT_EFFECT_CATALOG.map((fx) => (
                     <option key={fx.id} value={fx.id}>
+                      {fx.isPro && !isPro ? "🔒 [PRO] " : ""}
                       {fx.name} ({fx.bnLabel})
                     </option>
                   ))}
@@ -632,13 +723,21 @@ export default function CapCutEditorWorkspace({
                 </label>
                 <select
                   value={selectedScene.template}
-                  onChange={(e) =>
-                    updateSelectedScene({ template: e.target.value as SceneTemplateType })
-                  }
+                  onChange={(e) => {
+                    const nextTpl = e.target.value as SceneTemplateType;
+                    if (!isPro && isTemplatePro(nextTpl)) {
+                      onRequestProUpgrade(
+                        "এটি একটি PRO মোশন টেমপ্লেট। আনলক করতে Pro License Key দিন (৳৯৯/মাস)।"
+                      );
+                      return;
+                    }
+                    updateSelectedScene({ template: nextTpl });
+                  }}
                   className="w-full bg-[#05120e] border border-[#1c3b30] rounded-xl px-2.5 py-2 text-xs text-white focus:outline-none focus:border-[#d4e82a]"
                 >
                   {TEMPLATE_CATALOG.map((tpl) => (
                     <option key={tpl.id} value={tpl.id}>
+                      {tpl.isPro && !isPro ? "🔒 [PRO] " : ""}
                       {tpl.label} — {tpl.category}
                     </option>
                   ))}

@@ -1,0 +1,312 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - Collection users (ID: Firebase Auth UID) -> fields:
+//   uid: string (required, immutable, == userId, <= 128)
+//   email: string (required, immutable, valid email, <= 320)
+//   displayName: string (required, <= 100)
+//   photoURL: string (optional, <= 2048)
+//   plan: string (required, 'free' | 'pro')
+//   activeKeyCode: string (required, <= 32)
+//   proDurationDays: int (required, 0..3650)
+//   proActivatedAt: timestamp | null (optional)
+//   dailyDayKey: int (required, YYYYMMDD matching server UTC date)
+//   dailyCount: int (required, >= 0; <= 2 for free users)
+//   totalExports: int (required, >= 0)
+//   createdAt: timestamp (required, immutable)
+//   updatedAt: timestamp (required)
+// - Collection license_keys (ID: uppercase key code ^[A-Z0-9-]{8,32}$) -> fields:
+//   code: string (required, immutable, == keyCode)
+//   durationDays: int (required, immutable, 1..3650)
+//   status: string (required, 'unused' | 'used')
+//   createdByEmail: string (required, immutable, valid email)
+//   createdAt: timestamp (required, immutable)
+//   usedByUid: string (required, <= 128)
+//   usedByEmail: string (required, <= 320)
+//   usedAt: timestamp | null (optional)
+//   note: string (required, <= 120)
+// - Collection app_settings (ID: 'billing') -> fields:
+//   monthlyPriceBdt: int (required, 0..100000)
+//   bkashNumber: string (required, <= 40)
+//   nagadNumber: string (required, <= 40)
+//   whatsappNumber: string (required, <= 40)
+//   instructions: string (required, <= 300)
+//   updatedAt: timestamp (required)
+//
+// Access Matrix:
+// - users/{userId}:
+//   get: owner or admin; list: admin only;
+//   create: verified owner (must start as free, dailyCount == 0, totalExports == 0, dailyDayKey == serverDayKey());
+//   update: admin (any valid fields), OR verified owner for:
+//     (a) profile sync (displayName, photoURL, updatedAt),
+//     (b) strict daily export increment (dailyDayKey == serverDayKey(), dailyCount +1 capped at 2 for free, totalExports +1),
+//     (c) atomic Pro license key redemption coupled with /license_keys/{keyCode};
+//   delete: admin only (prevents free quota reset via delete + recreate).
+// - license_keys/{keyCode}:
+//   get: admin or verified authenticated user (for exact key lookup);
+//   list: admin only;
+//   create, delete: admin only;
+//   update: admin, OR verified authenticated user atomically redeeming an unused key into their own /users/{uid}.
+// - app_settings/{settingId}:
+//   get: verified authenticated user or admin (settingId == 'billing');
+//   list, create, update, delete: admin only.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isAuthenticated() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated()
+        && request.auth.token.email == 'mdmizan070.mm@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function serverDayKey() {
+      return request.time.year() * 10000 + request.time.month() * 100 + request.time.day();
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string
+        && email.size() <= 320
+        && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+[.][a-zA-Z]{2,}$");
+    }
+
+    function isValidPhotoUrl(url) {
+      return url is string
+        && url.size() <= 2048
+        && (url == '' || url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isValidUser(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'plan', 'activeKeyCode',
+          'proDurationDays', 'dailyDayKey', 'dailyCount', 'totalExports',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'photoURL', 'plan', 'activeKeyCode',
+          'proDurationDays', 'proActivatedAt', 'dailyDayKey', 'dailyCount',
+          'totalExports', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid.size() <= 128
+        && isValidEmail(data.email)
+        && data.displayName is string
+        && data.displayName.size() <= 100
+        && (!('photoURL' in data) || isValidPhotoUrl(data.photoURL))
+        && data.plan is string
+        && (data.plan == 'free' || data.plan == 'pro')
+        && data.activeKeyCode is string
+        && data.activeKeyCode.size() <= 32
+        && data.proDurationDays is int
+        && data.proDurationDays >= 0
+        && data.proDurationDays <= 3650
+        && (!('proActivatedAt' in data) || data.proActivatedAt == null || data.proActivatedAt is timestamp)
+        && data.dailyDayKey is int
+        && data.dailyDayKey >= 20240101
+        && data.dailyDayKey <= 21001231
+        && data.dailyCount is int
+        && data.dailyCount >= 0
+        && data.dailyCount <= 10000
+        && data.totalExports is int
+        && data.totalExports >= 0
+        && data.totalExports <= 1000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isOwnerProfileSync() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt'])
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    function isActivePro(data) {
+      return data.plan == 'pro'
+        && 'proActivatedAt' in data
+        && data.proActivatedAt is timestamp
+        && data.proDurationDays > 0
+        && request.time < data.proActivatedAt + duration.value(data.proDurationDays, 'd');
+    }
+
+    function isOwnerQuotaIncrement() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dailyDayKey', 'dailyCount', 'totalExports', 'updatedAt'])
+        && request.resource.data.dailyDayKey == serverDayKey()
+        && request.resource.data.totalExports == resource.data.totalExports + 1
+        && request.resource.data.updatedAt == request.time
+        && (
+          (
+            resource.data.dailyDayKey == serverDayKey()
+            && request.resource.data.dailyCount == resource.data.dailyCount + 1
+            && (isActivePro(resource.data) || resource.data.dailyCount < 2)
+          )
+          || (
+            resource.data.dailyDayKey < serverDayKey()
+            && request.resource.data.dailyCount == 1
+          )
+        );
+    }
+
+    function isOwnerKeyRedemption(userId) {
+      let keyCode = request.resource.data.activeKeyCode;
+      let keyPath = /databases/$(database)/documents/license_keys/$(keyCode);
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'plan', 'activeKeyCode', 'proActivatedAt', 'proDurationDays', 'updatedAt'
+        ])
+        && request.resource.data.plan == 'pro'
+        && keyCode is string
+        && keyCode.matches("^[A-Z0-9-]{8,32}$")
+        && request.resource.data.proActivatedAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && exists(keyPath)
+        && get(keyPath).data.status == 'unused'
+        && getAfter(keyPath).data.status == 'used'
+        && getAfter(keyPath).data.usedByUid == userId
+        && request.resource.data.proDurationDays == get(keyPath).data.durationDays;
+    }
+
+    function isValidLicenseKey(data, keyCode) {
+      return data.keys().hasAll([
+          'code', 'durationDays', 'status', 'createdByEmail',
+          'createdAt', 'usedByUid', 'usedByEmail', 'note'
+        ])
+        && data.keys().hasOnly([
+          'code', 'durationDays', 'status', 'createdByEmail',
+          'createdAt', 'usedByUid', 'usedByEmail', 'usedAt', 'note'
+        ])
+        && data.code is string
+        && data.code == keyCode
+        && data.code.matches("^[A-Z0-9-]{8,32}$")
+        && data.durationDays is int
+        && data.durationDays >= 1
+        && data.durationDays <= 3650
+        && data.status is string
+        && (data.status == 'unused' || data.status == 'used')
+        && isValidEmail(data.createdByEmail)
+        && data.createdAt is timestamp
+        && data.usedByUid is string
+        && data.usedByUid.size() <= 128
+        && data.usedByEmail is string
+        && data.usedByEmail.size() <= 320
+        && (!('usedAt' in data) || data.usedAt == null || data.usedAt is timestamp)
+        && data.note is string
+        && data.note.size() <= 120;
+    }
+
+    function isValidBillingSettings(data) {
+      return data.keys().hasAll([
+          'monthlyPriceBdt', 'bkashNumber', 'nagadNumber',
+          'whatsappNumber', 'instructions', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'monthlyPriceBdt', 'bkashNumber', 'nagadNumber',
+          'whatsappNumber', 'instructions', 'updatedAt'
+        ])
+        && data.monthlyPriceBdt is int
+        && data.monthlyPriceBdt >= 0
+        && data.monthlyPriceBdt <= 100000
+        && data.bkashNumber is string
+        && data.bkashNumber.size() <= 40
+        && data.nagadNumber is string
+        && data.nagadNumber.size() <= 40
+        && data.whatsappNumber is string
+        && data.whatsappNumber.size() <= 40
+        && data.instructions is string
+        && data.instructions.size() <= 300
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isOwner(userId)
+        && isValidUser(request.resource.data, userId)
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.plan == 'free'
+        && request.resource.data.activeKeyCode == ''
+        && request.resource.data.proDurationDays == 0
+        && (!('proActivatedAt' in request.resource.data) || request.resource.data.proActivatedAt == null)
+        && request.resource.data.dailyDayKey == serverDayKey()
+        && request.resource.data.dailyCount == 0
+        && request.resource.data.totalExports == 0
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isValidUser(request.resource.data, userId)
+        && areImmutableFieldsUnchanged(['uid', 'email', 'createdAt'])
+        && (
+          isAdmin()
+          || (
+            isOwner(userId)
+            && (
+              isOwnerProfileSync()
+              || isOwnerQuotaIncrement()
+              || isOwnerKeyRedemption(userId)
+            )
+          )
+        );
+
+      allow delete: if isAdmin();
+    }
+
+    match /license_keys/{keyCode} {
+      allow get: if isAdmin()
+        || (isVerifiedUser() && (resource == null || resource.data.status == 'unused' || resource.data.usedByUid == request.auth.uid));
+      allow list: if isAdmin();
+
+      allow create: if isAdmin()
+        && isValidLicenseKey(request.resource.data, keyCode)
+        && request.resource.data.status == 'unused'
+        && request.resource.data.usedByUid == ''
+        && request.resource.data.usedByEmail == ''
+        && (!('usedAt' in request.resource.data) || request.resource.data.usedAt == null)
+        && request.resource.data.createdByEmail == request.auth.token.email
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if isValidLicenseKey(request.resource.data, keyCode)
+        && areImmutableFieldsUnchanged(['code', 'durationDays', 'createdByEmail', 'createdAt'])
+        && (
+          isAdmin()
+          || (
+            isVerifiedUser()
+            && resource.data.status == 'unused'
+            && request.resource.data.status == 'used'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'usedByUid', 'usedByEmail', 'usedAt'])
+            && request.resource.data.usedByUid == request.auth.uid
+            && request.resource.data.usedByEmail == request.auth.token.email
+            && request.resource.data.usedAt == request.time
+            && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.plan == 'pro'
+            && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.activeKeyCode == keyCode
+          )
+        );
+
+      allow delete: if isAdmin();
+    }
+
+    match /app_settings/{settingId} {
+      allow get: if settingId == 'billing' && (isVerifiedUser() || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && settingId == 'billing' && isValidBillingSettings(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

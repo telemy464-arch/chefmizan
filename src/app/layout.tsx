@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { StudioAuthProvider } from "@/components/StudioAuthProvider";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -135,7 +136,7 @@ export default function RootLayout({
         />
       </head>
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased bg-[#0b1120] text-slate-100 min-h-screen flex flex-col`}>
-        {children}
+        <StudioAuthProvider>{children}</StudioAuthProvider>
       </body>
     </html>
   );

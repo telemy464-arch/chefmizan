@@ -70,6 +70,7 @@ export interface TextEffectMeta {
   name: string;
   bnLabel: string;
   desc: string;
+  isPro?: boolean;
 }
 
 export const TEXT_EFFECT_CATALOG: TextEffectMeta[] = [
@@ -78,42 +79,49 @@ export const TEXT_EFFECT_CATALOG: TextEffectMeta[] = [
     name: "Default Clean",
     bnLabel: "সাধারণ ক্লিন",
     desc: "স্ট্যান্ডার্ড স্মুথ ফেড-ইন টেক্সট",
+    isPro: false,
   },
   {
     id: "quick-text-branding",
     name: "Quick Text Branding",
     bnLabel: "কুইক টেক্সট ব্র্যান্ডিং",
     desc: "স্লিক কালার বার সুইপ ও ব্র্যান্ড রিভিল",
+    isPro: false,
   },
   {
     id: "bouncing-title-block",
     name: "Bouncing Title Block",
     bnLabel: "বাউন্সিং টাইটেল ব্লক",
     desc: "ইলাস্টিক স্প্রিং বাউন্স সহ হাইলাইট ব্লক",
-  },
-  {
-    id: "cinematic-text-lines",
-    name: "Cinematic Text Lines",
-    bnLabel: "সিনেমাটিক টেক্সট লাইন",
-    desc: "উপরে-নিচে এক্সপ্যান্ডিং সিনেমাটিক লাইন রিভিল",
-  },
-  {
-    id: "fast-bounce-stomp",
-    name: "Fast Bounce Stomp",
-    bnLabel: "ফাস্ট বাউন্স স্টম্প",
-    desc: "পাঞ্চি স্টম্প স্কেল বাউন্স এনার্জি ইফেক্ট",
+    isPro: false,
   },
   {
     id: "word-by-word-pop",
     name: "Word-by-Word Pop",
     bnLabel: "ওয়ার্ড-বাই-ওয়ার্ড পপ",
     desc: "প্রতিটি শব্দ আলাদা করে পপ ও হাইলাইট",
+    isPro: false,
+  },
+  {
+    id: "cinematic-text-lines",
+    name: "Cinematic Text Lines",
+    bnLabel: "সিনেমাটিক টেক্সট লাইন",
+    desc: "উপরে-নিচে এক্সপ্যান্ডিং সিনেমাটিক লাইন রিভিল",
+    isPro: true,
+  },
+  {
+    id: "fast-bounce-stomp",
+    name: "Fast Bounce Stomp",
+    bnLabel: "ফাস্ট বাউন্স স্টম্প",
+    desc: "পাঞ্চি স্টম্প স্কেল বাউন্স এনার্জি ইফেক্ট",
+    isPro: true,
   },
   {
     id: "glitch-typewriter",
     name: "Glitch Typewriter",
     bnLabel: "গ্লিচ টাইপরাইটার",
     desc: "প্রোগ্রেসিভ টাইপ ও কাইনেটিক গ্লিচ ফ্ল্যাশ",
+    isPro: true,
   },
 ];
 
@@ -122,6 +130,7 @@ export interface StudioTheme {
   name: string;
   englishName: string;
   description: string;
+  isPro?: boolean;
   bgStart: string;
   bgEnd: string;
   surface: string;
@@ -173,6 +182,7 @@ export const STUDIO_THEMES: StudioTheme[] = [
     name: "সিনেমাটিক থ্রিডি",
     englishName: "Cinematic 3D",
     description: "গাঢ় নীল সিনেমার লুক, থ্রিডিতে দাঁড়িয়ে ওঠা সিন, মাঝখানে গ্লোব ও হাইলাইট ব্যাজ",
+    isPro: true,
     bgStart: "#121024",
     bgEnd: "#251f47",
     surface: "rgba(24, 20, 52, 0.84)",
@@ -185,7 +195,7 @@ export const STUDIO_THEMES: StudioTheme[] = [
     previewStat: "3D",
     previewTitle: "গ্লোবাল ম্যাপ ও থ্রিডি সিন",
     previewSubtitle: "ডকুমেন্টারি ও জিওপলিটিক্স লুক",
-    previewPill: "সিনেমাটিক",
+    previewPill: "PRO সিনেমাটিক",
     visualStyle: "cinematic-3d",
   },
   {
@@ -193,6 +203,7 @@ export const STUDIO_THEMES: StudioTheme[] = [
     name: "ক্লিন এক্সপ্লেইনার",
     englishName: "Clean Explainer",
     description: "সাদা পেজ, উপরে হেডিং, মাঝে স্মার্ট কার্ড/মডেল উঠবে, নিচে স্পষ্ট বাংলা সাবটাইটেল",
+    isPro: false,
     bgStart: "#ffffff",
     bgEnd: "#f1f5f9",
     surface: "rgba(255, 255, 255, 0.96)",
@@ -205,7 +216,7 @@ export const STUDIO_THEMES: StudioTheme[] = [
     isLight: true,
     previewTitle: "তুমি চ্যাটজিপিটিকে বলো",
     previewSubtitle: "SaaS ও টিউটোরিয়াল এক্সপ্লেইনার",
-    previewPill: "ক্লিন হোয়াইট",
+    previewPill: "ফ্রি হোয়াইট",
     visualStyle: "clean-explainer",
   },
   {
@@ -213,6 +224,7 @@ export const STUDIO_THEMES: StudioTheme[] = [
     name: "শেফ মিজান প্রো",
     englishName: "Chef Mizan Pro",
     description: "আমাদের নিজস্ব প্রিমিয়াম লুক: রাতের সবুজে লাইম-ইয়েলো আলো, গ্লাস কার্ড ও স্মার্ট মোশন",
+    isPro: true,
     bgStart: "#05140f",
     bgEnd: "#0d2b20",
     surface: "rgba(10, 34, 26, 0.88)",
@@ -224,7 +236,7 @@ export const STUDIO_THEMES: StudioTheme[] = [
     gridColor: "rgba(212, 232, 42, 0.06)",
     previewTitle: "স্ক্রিপ্ট দাও। অ্যানিমেটেড ভিডিও নাও।",
     previewSubtitle: "প্রিমিয়াম স্টুডিও সিগনেচার থিম",
-    previewPill: "ফ্রি প্রো",
+    previewPill: "PRO সিগনেচার",
     visualStyle: "pro-emerald",
   },
   {
@@ -232,6 +244,7 @@ export const STUDIO_THEMES: StudioTheme[] = [
     name: "টেক লঞ্চ",
     englishName: "Tech Launch",
     description: "টুল আর প্রোডাক্ট লঞ্চের লুক: প্রতিটি সিনে নতুন রঙ, জ্বলজ্বলে সার্চ বার ও স্মার্ট কার্ড",
+    isPro: true,
     bgStart: "#1a0b12",
     bgEnd: "#4c1d2e",
     surface: "rgba(38, 14, 24, 0.84)",
@@ -243,7 +256,7 @@ export const STUDIO_THEMES: StudioTheme[] = [
     gridColor: "rgba(251, 113, 133, 0.07)",
     previewTitle: "শুধু একটি লাইন লেখো...",
     previewSubtitle: "অ্যাপ ও AI টুল প্রোমোশন লুক",
-    previewPill: "টেক প্রোমো",
+    previewPill: "PRO টেক",
     visualStyle: "tech-launch",
   },
   {
@@ -251,6 +264,7 @@ export const STUDIO_THEMES: StudioTheme[] = [
     name: "বিজয় দিবস",
     englishName: "Victory BD",
     description: "লাল-সবুজের বিজয় দিবস স্পেশাল: উড়ন্ত পতাকা, গর্বিত লাল সূর্য ও ঐতিহাসিক টাইমলাইন",
+    isPro: true,
     bgStart: "#021f14",
     bgEnd: "#063b26",
     surface: "rgba(4, 43, 28, 0.86)",
@@ -262,7 +276,7 @@ export const STUDIO_THEMES: StudioTheme[] = [
     gridColor: "rgba(16, 185, 129, 0.07)",
     previewTitle: "বিজয়ের ৫৫ বছর",
     previewSubtitle: "১৬ ডিসেম্বর ১৯৭১ • লাল-সবুজ থিম",
-    previewPill: "বিজয় স্পেশাল",
+    previewPill: "PRO স্পেশাল",
     visualStyle: "victory-bd",
   },
   {
@@ -312,42 +326,55 @@ export interface TemplateMeta {
   label: string;
   category: "Pro Effects" | "Camera & Zoom" | "Editorial & UI" | "Core SaaS";
   shortDesc: string;
+  isPro?: boolean;
 }
 
 export const TEMPLATE_CATALOG: TemplateMeta[] = [
-  // === 19 USER-REQUESTED PRO EFFECTS & TEMPLATES ===
-  { id: "orbit-effect", label: "Orbit Effect", category: "Pro Effects", shortDesc: "Glowing revolving orbit nodes around center" },
-  { id: "chat-takeover", label: "Chat Takeover", category: "Editorial & UI", shortDesc: "Full-screen popping AI / WhatsApp chat bubbles" },
-  { id: "frame-escape", label: "Frame Escape", category: "Pro Effects", shortDesc: "Subject card breaking out of a glowing frame" },
-  { id: "snap-zoom", label: "Snap Zoom", category: "Camera & Zoom", shortDesc: "Punchy fast ease-out snap zoom impact" },
-  { id: "checklist-pop", label: "Checklist Pop", category: "Pro Effects", shortDesc: "Bouncy sequential pop-in checklist cards" },
-  { id: "headline-stack", label: "Headline Stack", category: "Editorial & UI", shortDesc: "Bold 3-tier slamming kinetic headline bars" },
-  { id: "zoom-portal", label: "Zoom Portal", category: "Camera & Zoom", shortDesc: "Expanding glowing portal tunnel rings" },
-  { id: "growth-curve", label: "Growth Curve", category: "Pro Effects", shortDesc: "Animated exponential Bezier growth curve" },
-  { id: "studio-reveal", label: "Studio Reveal", category: "Pro Effects", shortDesc: "Dual cinematic shutter sweep with light flare" },
-  { id: "b-roll-overlay", label: "B-roll Overlay", category: "Editorial & UI", shortDesc: "Framed B-roll image overlay + lower third" },
-  { id: "paper-cutout", label: "Paper Cutout", category: "Editorial & UI", shortDesc: "Layered tactile paper cutout card with tilt" },
-  { id: "dolly-zoom", label: "Dolly Zoom", category: "Camera & Zoom", shortDesc: "Vertigo opposing bg/foreground depth zoom" },
-  { id: "magazine-cover", label: "Magazine Cover", category: "Editorial & UI", shortDesc: "Bold editorial magazine cover masthead layout" },
-  { id: "liquid-glass", label: "Liquid Glass", category: "Pro Effects", shortDesc: "Frosted glassmorphism card with liquid sheen" },
-  { id: "zoom-through-cut", label: "Zoom Through Cut", category: "Camera & Zoom", shortDesc: "Hyper-zoom punch-through cut transition" },
-  { id: "green-screen", label: "Green Screen", category: "Pro Effects", shortDesc: "Chroma-key #00b140 background for editing" },
-  { id: "frame-break", label: "Frame Break", category: "Pro Effects", shortDesc: "Splitting frame brackets bursting outward" },
-  { id: "digital-zoom", label: "Digital Zoom", category: "Camera & Zoom", shortDesc: "Camera HUD viewfinder + digital step zoom" },
-  { id: "phone-mockup", label: "Phone Mockup", category: "Editorial & UI", shortDesc: "Floating smartphone bezel with live UI card" },
+  // === 19 USER-REQUESTED PRO EFFECTS & TEMPLATES (2 Free Starters + 17 PRO) ===
+  { id: "checklist-pop", label: "Checklist Pop", category: "Pro Effects", shortDesc: "Bouncy sequential pop-in checklist cards", isPro: false },
+  { id: "headline-stack", label: "Headline Stack", category: "Editorial & UI", shortDesc: "Bold 3-tier slamming kinetic headline bars", isPro: false },
+  { id: "orbit-effect", label: "Orbit Effect", category: "Pro Effects", shortDesc: "Glowing revolving orbit nodes around center", isPro: true },
+  { id: "chat-takeover", label: "Chat Takeover", category: "Editorial & UI", shortDesc: "Full-screen popping AI / WhatsApp chat bubbles", isPro: true },
+  { id: "frame-escape", label: "Frame Escape", category: "Pro Effects", shortDesc: "Subject card breaking out of a glowing frame", isPro: true },
+  { id: "snap-zoom", label: "Snap Zoom", category: "Camera & Zoom", shortDesc: "Punchy fast ease-out snap zoom impact", isPro: true },
+  { id: "zoom-portal", label: "Zoom Portal", category: "Camera & Zoom", shortDesc: "Expanding glowing portal tunnel rings", isPro: true },
+  { id: "growth-curve", label: "Growth Curve", category: "Pro Effects", shortDesc: "Animated exponential Bezier growth curve", isPro: true },
+  { id: "studio-reveal", label: "Studio Reveal", category: "Pro Effects", shortDesc: "Dual cinematic shutter sweep with light flare", isPro: true },
+  { id: "b-roll-overlay", label: "B-roll Overlay", category: "Editorial & UI", shortDesc: "Framed B-roll image overlay + lower third", isPro: true },
+  { id: "paper-cutout", label: "Paper Cutout", category: "Editorial & UI", shortDesc: "Layered tactile paper cutout card with tilt", isPro: true },
+  { id: "dolly-zoom", label: "Dolly Zoom", category: "Camera & Zoom", shortDesc: "Vertigo opposing bg/foreground depth zoom", isPro: true },
+  { id: "magazine-cover", label: "Magazine Cover", category: "Editorial & UI", shortDesc: "Bold editorial magazine cover masthead layout", isPro: true },
+  { id: "liquid-glass", label: "Liquid Glass", category: "Pro Effects", shortDesc: "Frosted glassmorphism card with liquid sheen", isPro: true },
+  { id: "zoom-through-cut", label: "Zoom Through Cut", category: "Camera & Zoom", shortDesc: "Hyper-zoom punch-through cut transition", isPro: true },
+  { id: "green-screen", label: "Green Screen", category: "Pro Effects", shortDesc: "Chroma-key #00b140 background for editing", isPro: true },
+  { id: "frame-break", label: "Frame Break", category: "Pro Effects", shortDesc: "Splitting frame brackets bursting outward", isPro: true },
+  { id: "digital-zoom", label: "Digital Zoom", category: "Camera & Zoom", shortDesc: "Camera HUD viewfinder + digital step zoom", isPro: true },
+  { id: "phone-mockup", label: "Phone Mockup", category: "Editorial & UI", shortDesc: "Floating smartphone bezel with live UI card", isPro: true },
 
-  // === CORE 10 SAAS TEMPLATES ===
-  { id: "hero-title", label: "Hero Title Reveal", category: "Core SaaS", shortDesc: "Cinematic SaaS opener with badge & kinetic headline" },
-  { id: "kinetic-text", label: "Kinetic Typography", category: "Core SaaS", shortDesc: "Word-by-word punchy animated text highlight" },
-  { id: "stat-counter", label: "Animated Stat Counter", category: "Core SaaS", shortDesc: "Big live-counting metric with growth pill" },
-  { id: "feature-cards", label: "3-Card Feature Bento", category: "Core SaaS", shortDesc: "Staggered glass cards for key highlights" },
-  { id: "bar-chart", label: "Data Bar Chart", category: "Core SaaS", shortDesc: "Smoothly growing analytics comparison bars" },
-  { id: "comparison", label: "Before vs After Split", category: "Core SaaS", shortDesc: "Two-column contrast panel for problem/solution" },
-  { id: "checklist", label: "Animated Checklist", category: "Core SaaS", shortDesc: "Sequential check-off list for steps or benefits" },
-  { id: "quote-spotlight", label: "Quote Spotlight", category: "Core SaaS", shortDesc: "Editorial callout card with glowing accent rail" },
-  { id: "timeline-steps", label: "3-Step Process Flow", category: "Core SaaS", shortDesc: "Connected numbered milestone timeline" },
-  { id: "cta-outro", label: "Viral CTA Outro", category: "Core SaaS", shortDesc: "Pulsing subscribe/visit call-to-action closing" },
+  // === CORE 10 FREE SAAS TEMPLATES ===
+  { id: "hero-title", label: "Hero Title Reveal", category: "Core SaaS", shortDesc: "Cinematic SaaS opener with badge & kinetic headline", isPro: false },
+  { id: "kinetic-text", label: "Kinetic Typography", category: "Core SaaS", shortDesc: "Word-by-word punchy animated text highlight", isPro: false },
+  { id: "stat-counter", label: "Animated Stat Counter", category: "Core SaaS", shortDesc: "Big live-counting metric with growth pill", isPro: false },
+  { id: "feature-cards", label: "3-Card Feature Bento", category: "Core SaaS", shortDesc: "Staggered glass cards for key highlights", isPro: false },
+  { id: "bar-chart", label: "Data Bar Chart", category: "Core SaaS", shortDesc: "Smoothly growing analytics comparison bars", isPro: false },
+  { id: "comparison", label: "Before vs After Split", category: "Core SaaS", shortDesc: "Two-column contrast panel for problem/solution", isPro: false },
+  { id: "checklist", label: "Animated Checklist", category: "Core SaaS", shortDesc: "Sequential check-off list for steps or benefits", isPro: false },
+  { id: "quote-spotlight", label: "Quote Spotlight", category: "Core SaaS", shortDesc: "Editorial callout card with glowing accent rail", isPro: false },
+  { id: "timeline-steps", label: "3-Step Process Flow", category: "Core SaaS", shortDesc: "Connected numbered milestone timeline", isPro: false },
+  { id: "cta-outro", label: "Viral CTA Outro", category: "Core SaaS", shortDesc: "Pulsing subscribe/visit call-to-action closing", isPro: false },
 ];
+
+export function isTemplatePro(id: SceneTemplateType): boolean {
+  return Boolean(TEMPLATE_CATALOG.find((t) => t.id === id)?.isPro);
+}
+
+export function isThemePro(id: string): boolean {
+  return Boolean(STUDIO_THEMES.find((t) => t.id === id)?.isPro);
+}
+
+export function isTextEffectPro(id: TextEffectType): boolean {
+  return Boolean(TEXT_EFFECT_CATALOG.find((e) => e.id === id)?.isPro);
+}
 
 export const ASPECT_DIMENSIONS: Record<AspectRatio, { width: number; height: number; label: string }> = {
   "9:16": { width: 720, height: 1280, label: "Reels, Shorts (৯:১৬)" },
@@ -359,31 +386,31 @@ export const SAMPLE_SCRIPTS = {
   bn: `মাত্র ১ মিনিটে বানান প্রফেশনাল মোশন গ্রাফিক্স ভিডিও!
 আগে একটি এক্সপ্লেইনার ভিডিও বানাতে ঘণ্টার পর ঘণ্টা এডিটিং করতে হতো।
 এখন শুধু আপনার স্ক্রিপ্ট আর ভয়েস দিন — AI নিজেই বানাবে সব অ্যানিমেটেড সিন।
-৯৫% সময় বাঁচবে, কোনো ওয়াটারমার্ক নেই, আর সরাসরি ব্রাউজার থেকেই HD ভিডিও ডাউনলোড!
+৯৫% সময় বাঁচবে, আর সরাসরি ব্রাউজার থেকেই HD ভিডিও ডাউনলোড!
 কী কী থাকছে? ১৯টি প্রো মোশন ইফেক্ট, ৬টি টেক্সট অ্যানিমেশন, এবং ক্যাপকাট স্টাইল টাইমলাইন।
 আজই ট্রাই করুন Chef Mizan Video Studio — আর কন্টেন্ট বানান ১০ গুণ দ্রুত!`,
   en: `Turn Any Script Into Studio-Grade Motion Graphics in Seconds!
 Traditional video editing takes 5+ hours of keyframing and expensive software.
 With Chef Mizan Video Studio, just paste your script and upload or record your voiceover.
 Choose from 19 Pro Motion Effects, 6 Text Animations, and a CapCut-style multi-track timeline.
-Sync every clip on the live timeline and export HD video directly from your browser — 100% Free!
+Sync every clip on the live timeline and export HD video directly from your browser!
 Start creating high-retention YouTube Shorts and explainers today at chefmizan.cyou!`,
 };
 
 export const DEFAULT_INITIAL_SCENES: StudioScene[] = [
   {
     id: "scene-init-1",
-    template: "studio-reveal",
+    template: "hero-title",
     textEffect: "quick-text-branding",
     duration: 4.5,
-    badge: "CHEF MIZAN STUDIO • 100% FREE",
+    badge: "CHEF MIZAN PRO STUDIO",
     headline: "স্ক্রিপ্ট দাও। অ্যানিমেটেড ভিডিও নাও।",
     subtitle: "শুধু লেখা আর ভয়েস দিন — ব্রাউজারেই তৈরি হবে প্রফেশনাল মোশন গ্রাফিক্স!",
     showMainAnimation: true,
   },
   {
     id: "scene-init-2",
-    template: "growth-curve",
+    template: "stat-counter",
     textEffect: "bouncing-title-block",
     duration: 4.0,
     badge: "SPEED BOOST",
@@ -394,24 +421,24 @@ export const DEFAULT_INITIAL_SCENES: StudioScene[] = [
   },
   {
     id: "scene-init-3",
-    template: "orbit-effect",
+    template: "checklist-pop",
     textEffect: "word-by-word-pop",
     duration: 5.0,
-    badge: "19 PRO EFFECTS",
+    badge: "SMART TIMELINE",
     headline: "এক স্টুডিওতেই সব প্রফেশনাল ইফেক্ট",
     items: [
-      "Orbit • Liquid Glass • Phone Mockup",
-      "Chat Takeover • Dolly Zoom • Portal",
-      "৬টি কাস্টম টেক্সট ইফেক্ট + ফ্রি HD এক্সপোর্ট",
+      "প্রতিদিন ২টি ফ্রি HD ভিডিও এক্সপোর্ট",
+      "১৯টি মোশন ইফেক্ট ও ৬টি টেক্সট অ্যানিমেশন",
+      "ক্যাপকাট-স্টাইল লাইভ টাইমলাইন এডিটর",
     ],
     showMainAnimation: true,
   },
   {
     id: "scene-init-4",
     template: "cta-outro",
-    textEffect: "fast-bounce-stomp",
+    textEffect: "none",
     duration: 4.0,
-    badge: "START FREE TODAY",
+    badge: "START TODAY",
     headline: "আজই আপনার প্রথম ভিডিও বানান!",
     subtitle: "Chef Mizan • AI Video SaaS Studio",
     ctaText: "chefmizan.cyou",

@@ -20,6 +20,7 @@ import {
   Info,
   Video,
 } from "lucide-react";
+import AdminProKeysPanel from "@/components/AdminProKeysPanel";
 import {
   DigitalTool,
   ToolCategory,
@@ -56,7 +57,7 @@ export default function DashboardPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [pinInput, setPinInput] = useState("");
   const [pinError, setPinError] = useState(false);
-  const [activeTab, setActiveTab] = useState<"stories" | "tools">("stories");
+  const [activeTab, setActiveTab] = useState<"stories" | "tools" | "pro-keys">("stories");
 
   // === STORIES STATE ===
   const [articles, setArticles] = useState<Article[]>([]);
@@ -496,6 +497,18 @@ export default function DashboardPage() {
           >
             <Wrench className="w-4 h-4" />
             Digital Tools Uploader ({customTools.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("pro-keys")}
+            className={`flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition ${
+              activeTab === "pro-keys"
+                ? "bg-amber-400 text-slate-950 shadow-md"
+                : "text-amber-300/80 hover:text-amber-200"
+            }`}
+          >
+            <Sparkles className="w-4 h-4" />
+            Pro Keys & Users (৳99)
           </button>
         </div>
 
@@ -1131,6 +1144,9 @@ export default function DashboardPage() {
             )}
           </>
         )}
+
+        {/* ==================== TAB 3: PRO KEYS & USERS ==================== */}
+        {activeTab === "pro-keys" && <AdminProKeysPanel />}
       </div>
     </div>
   );

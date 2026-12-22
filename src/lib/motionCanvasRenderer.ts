@@ -1967,14 +1967,14 @@ export function renderMotionFrame({
     }
   }
 
-  // Optional subtle brand label (top-left)
+  // Tiny subtle corner watermark for Free plan (edge-placed so quality stays clean & croppable)
   if (brandWatermark) {
     ctx.save();
-    ctx.font = `700 ${Math.round(15 * scale)}px ${FONT_STACK}`;
-    ctx.fillStyle = theme.isLight ? "rgba(15,23,42,0.45)" : "rgba(248,250,252,0.45)";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "top";
-    ctx.fillText(brandWatermark, 26 * scale, 22 * scale);
+    ctx.font = `600 ${Math.max(10, Math.round(11 * scale))}px ${FONT_STACK}`;
+    ctx.fillStyle = theme.isLight ? "rgba(15,23,42,0.38)" : "rgba(248,250,252,0.38)";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "bottom";
+    ctx.fillText(brandWatermark, width - 14 * scale, height - 12 * scale);
     ctx.restore();
   }
 

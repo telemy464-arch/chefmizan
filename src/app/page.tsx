@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import ToolsHubClient from "@/components/ToolsHubClient";
 import VideoStudioClient from "@/components/VideoStudioClient";
-import { getStudioSession, clearStudioSession, StudioSession } from "@/lib/studioSession";
+import { useStudioAuth } from "@/components/StudioAuthProvider";
 
 interface Comment {
   id: string;
@@ -102,8 +102,8 @@ type ActiveSection = "Home" | "Tools" | "Video SaaS Agent" | "News";
 
 export default function HomePage() {
   const router = useRouter();
+  const { user, isPro, todayExports, dailyLimit, signOut } = useStudioAuth();
   const [activeSection, setActiveSection] = useState<ActiveSection>("Home");
-  const [session, setSession] = useState<StudioSession | null>(null);
 
   // News state
   const [articles, setArticles] = useState<Article[]>(INITIAL_ARTICLES);
@@ -113,7 +113,6 @@ export default function HomePage() {
   const [userCommentText, setUserCommentText] = useState("");
 
   useEffect(() => {
-    setSession(getStudioSession());
     const saved = localStorage.getItem("portal_articles");
     if (saved) {
       try {
@@ -126,7 +125,7 @@ export default function HomePage() {
   }, []);
 
   const handleOpenStudio = () => {
-    if (session?.verified) {
+    if (user) {
       setActiveSection("Video SaaS Agent");
       window.scrollTo({ top: 0, behavior: "smooth" });
     } else {
@@ -135,8 +134,7 @@ export default function HomePage() {
   };
 
   const handleLogout = () => {
-    clearStudioSession();
-    setSession(null);
+    void signOut();
   };
 
   const handleLike = (id: string) => {
@@ -236,11 +234,14 @@ export default function HomePage() {
 
           {/* Right Auth / Studio CTA */}
           <div className="flex items-center gap-2 flex-shrink-0">
-            {session ? (
+            {user ? (
               <div className="flex items-center gap-2">
                 <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-950/70 border border-emerald-500/35 text-[11px] font-bold text-emerald-300">
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  <span className="max-w-[100px] truncate">{session.label}</span>
+                  <span className="max-w-[110px] truncate">
+                    {isPro ? "PRO" : `ফ্রি ${todayExports}/${dailyLimit}`} •{" "}
+                    {user.displayName || user.email}
+                  </span>
                 </span>
                 <button
                   type="button"
@@ -257,7 +258,7 @@ export default function HomePage() {
                 className="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-200 hover:text-[#d4e82a] inline-flex items-center gap-1 transition"
               >
                 <LogIn className="w-3.5 h-3.5" />
-                <span>লগইন</span>
+                <span>Google লগইন</span>
               </Link>
             )}
 
@@ -279,7 +280,7 @@ export default function HomePage() {
           <section className="max-w-5xl mx-auto px-4 sm:px-6 pt-12 pb-10 text-center space-y-6">
             <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#0b2019] border border-[#1f4438] text-[11px] font-bold text-[#d4e82a]">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>বাংলা + English অ্যানিমেশন ও ডিজিটাল টুলস স্টুডিও • ১০০% ফ্রি</span>
+              <span>প্রতিদিন ২টি ফ্রি HD ভিডিও • PRO আনলিমিটেড মাত্র ৳৯৯/মাস</span>
             </div>
 
             <h1 className="text-4xl sm:text-6xl font-black tracking-tight text-white leading-[1.12]">
@@ -289,8 +290,8 @@ export default function HomePage() {
             </h1>
 
             <p className="text-sm sm:text-base text-slate-300 max-w-2xl mx-auto leading-relaxed">
-              ভয়েস আর স্ক্রিপ্ট বসাও — ১৯টি প্রো মোশন ইফেক্ট, ৬টি টেক্সট অ্যানিমেশন ও ক্যাপকাট-স্টাইল
-              টাইমলাইনে কয়েক মিনিটেই বানাও প্রফেশনাল ভিডিও। কোনো সাবস্ক্রিপশন নেই, কোনো ওয়াটারমার্ক নেই।
+              আসল Gmail দিয়ে লগইন করে প্রতিদিন ২টি ফ্রি ভিডিও বানাও — ১৯টি প্রো মোশন ইফেক্ট, ৬টি টেক্সট
+              অ্যানিমেশন ও ক্যাপকাট-স্টাইল টাইমলাইন। আনলিমিটেড ও ওয়াটারমার্ক-ফ্রি PRO মাত্র ৳৯৯/মাস।
             </p>
 
             {/* Primary & Secondary CTAs */}
