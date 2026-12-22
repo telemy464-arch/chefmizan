@@ -83,10 +83,35 @@ export async function POST(request: Request) {
       );
     }
 
+    // Also verify the token actually has Workers AI permission
+    const aiCheck = await fetch(
+      `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(
+        resolved.accountId
+      )}/ai/models/search?per_page=1`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${apiToken}`,
+          "Content-Type": "application/json",
+        },
+      }
+    );
+    const aiCheckJson = await aiCheck.json().catch(() => null);
+    if (!aiCheck.ok || !aiCheckJson?.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            'এই টোকেনে "Workers AI" পারমিশন নেই! উপরের কমলা "Cloudflare ১-ক্লিক অটো Token বানাও" বাটনে ক্লিক করে নতুন টোকেন বানাও (সব পারমিশন অটো সিলেক্ট থাকবে)।',
+        },
+        { status: 400 }
+      );
+    }
+
     return NextResponse.json({
       success: true,
       accountName: resolved.accountName,
-      message: `কানেক্টেড! (${resolved.accountName}) — Account ID অটো-ডিটেক্ট হয়েছে।`,
+      message: `কানেক্টেড! (${resolved.accountName}) — Workers AI ও Account ID দুইটাই ভেরিফাইড।`,
     });
   } catch {
     return NextResponse.json(
