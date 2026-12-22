@@ -66,6 +66,7 @@ import {
   CHAT_AI_PROVIDERS,
   ChatAIProvider,
 } from "@/lib/studioLoomEngine";
+import { getStudioSession, clearStudioSession, StudioSession } from "@/lib/studioSession";
 
 const CF_ACCOUNT_STORAGE_KEY = "motion_studio_cf_account_id";
 const CF_TOKEN_STORAGE_KEY = "motion_studio_cf_api_token";
@@ -325,13 +326,15 @@ export default function VideoStudioClient({
   const [cfApiToken, setCfApiToken] = useState<string>("");
   const [neuronsUsedToday, setNeuronsUsedToday] = useState<number>(0);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
+  const [studioSession, setStudioSessionState] = useState<StudioSession | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const lastTickRef = useRef<number>(0);
 
-  // Load saved Cloudflare credentials & daily neuron counter
+  // Load saved Cloudflare credentials, daily neuron counter & zero-data login session
   useEffect(() => {
+    setStudioSessionState(getStudioSession());
     try {
       setCfAccountId(localStorage.getItem(CF_ACCOUNT_STORAGE_KEY) || "");
       setCfApiToken(localStorage.getItem(CF_TOKEN_STORAGE_KEY) || "");
@@ -1236,6 +1239,27 @@ export default function VideoStudioClient({
                 ১০০%
               </span>
             </span>
+
+            {studioSession ? (
+              <button
+                type="button"
+                onClick={() => {
+                  clearStudioSession();
+                  setStudioSessionState(null);
+                }}
+                title={`${studioSession.label} — ক্লিক করলে লগআউট হবে`}
+                className="w-8 h-8 rounded-full bg-emerald-600/30 hover:bg-rose-950/70 border border-emerald-500/40 text-emerald-200 hover:text-rose-200 text-xs font-black flex items-center justify-center transition"
+              >
+                {studioSession.label.charAt(0).toUpperCase()}
+              </button>
+            ) : (
+              <Link
+                href="/login"
+                className="px-3 py-1.5 rounded-full bg-white hover:bg-[#d4e82a] text-[#05140f] text-xs font-black transition"
+              >
+                লগইন
+              </Link>
+            )}
           </div>
         </div>
 
