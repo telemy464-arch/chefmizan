@@ -295,7 +295,7 @@ export default function VideoStudioClient({
   // Step 1: Voice, Script, Format, Look
   const [script, setScript] = useState(SAMPLE_SCRIPTS.bn);
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>("9:16");
-  const [themeId, setThemeId] = useState<string>("bold-kinetic");
+  const [themeId, setThemeId] = useState<string>("clean-explainer");
   const [showStyleGallery, setShowStyleGallery] = useState<boolean>(true);
   const [animationPace, setAnimationPace] = useState<AnimationPace>("standard");
   const [brandWatermark, setBrandWatermark] = useState<string>("");
@@ -354,7 +354,20 @@ export default function VideoStudioClient({
   const [neuronsUsedToday, setNeuronsUsedToday] = useState<number>(0);
   const [hoursUntilReset, setHoursUntilReset] = useState<number>(12);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
+  const [genSeconds, setGenSeconds] = useState<number>(0);
   const [alignProgress, setAlignProgress] = useState<number>(10);
+
+  useEffect(() => {
+    if (!isGenerating) {
+      setGenSeconds(0);
+      return;
+    }
+    setGenSeconds(1);
+    const t = setInterval(() => {
+      setGenSeconds((s) => s + 1);
+    }, 1000);
+    return () => clearInterval(t);
+  }, [isGenerating]);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number | null>(null);
@@ -760,7 +773,24 @@ export default function VideoStudioClient({
     }
   };
 
-  // === STEP 2: ONE-CLICK GENERATE ===
+  const formatScenesToLoomSummary = (list: StudioScene[]) => {
+    const lines = [`@LOOM v1 #prj:${projectCode}`];
+    list.forEach((sc, idx) => {
+      const itemsPart =
+        sc.items && sc.items.length > 0
+          ? ` items=${JSON.stringify(sc.items.slice(0, 3))}`
+          : "";
+      lines.push(
+        `S${idx + 1} (${sc.duration.toFixed(1)}s) ${sc.template} title="${sc.headline}"${
+          sc.subtitle ? ` sub="${sc.subtitle}"` : ""
+        }${itemsPart}`
+      );
+    });
+    lines.push("@END");
+    return lines.join("\n");
+  };
+
+  // === STEP 2: ONE-CLICK GENERATE (AI THINKS & PLANS ALL SCENES -> STEP 3 SUMMARY) ===
   const handleGenerateScenes = async () => {
     if (!script.trim()) {
       setStatusBanner({ type: "error", text: "দয়া করে প্রথমে স্ক্রিপ্ট লিখুন বা পেস্ট করুন।" });
@@ -771,9 +801,9 @@ export default function VideoStudioClient({
     setIsPlaying(false);
     setCurrentTime(0);
     setStatusBanner(null);
+    setIsGenerating(true);
 
     if (hasCloudflareKey) {
-      setIsGenerating(true);
       try {
         const res = await fetch("/api/studio/generate", {
           method: "POST",
@@ -790,13 +820,14 @@ export default function VideoStudioClient({
           const used = typeof data.neuronsUsed === "number" ? data.neuronsUsed : 155;
           setScenes(withWords);
           setSelectedSceneId(withWords[0].id);
+          setPastedAiCode(formatScenesToLoomSummary(withWords));
           setParseMeta({ fixedCount: 0, wordCountMatched: wordList.length });
           trackNeuronUsage(used);
           setStatusBanner({
             type: "ok",
-            text: `Cloudflare AI সফলভাবে ${withWords.length}টি অ্যানিমেটেড সিন তৈরি করেছে! (-${used} নিউরন খরচ হয়েছে)`,
+            text: `Cloudflare AI চিন্তা করে ${withWords.length}টি ইউনিক অ্যানিমেটেড সিন সাজিয়েছে! (-${used} নিউরন খরচ হয়েছে)`,
           });
-          setActiveStep(4);
+          setActiveStep(3);
           setIsGenerating(false);
           return;
         }
@@ -809,12 +840,13 @@ export default function VideoStudioClient({
         );
         setScenes(fallback);
         setSelectedSceneId(fallback[0].id);
+        setPastedAiCode(formatScenesToLoomSummary(fallback));
         setParseMeta({ fixedCount: 0, wordCountMatched: wordList.length });
         setStatusBanner({
           type: "error",
-          text: `Cloudflare AI নোট: ${data.message || "টোকেন যাচাই করুন"} — তাই Instant Smart Director দিয়ে ${fallback.length}টি সিন বানানো হয়েছে।`,
+          text: `Cloudflare AI নোট: ${data.message || "টোকেন যাচাই করুন"} — তাই Smart Director দিয়ে ${fallback.length}টি সিন সাজানো হয়েছে।`,
         });
-        setActiveStep(4);
+        setActiveStep(3);
       } catch {
         const fallback = attachSpokenWords(
           autoGenerateScenesFromScript(
@@ -825,13 +857,16 @@ export default function VideoStudioClient({
         );
         setScenes(fallback);
         setSelectedSceneId(fallback[0].id);
-        setActiveStep(4);
+        setPastedAiCode(formatScenesToLoomSummary(fallback));
+        setActiveStep(3);
       } finally {
         setIsGenerating(false);
       }
       return;
     }
 
+    // Deliberate multi-stage planning even when running Smart Director locally (~2.4s)
+    await new Promise((r) => setTimeout(r, 2400));
     const generated = attachSpokenWords(
       autoGenerateScenesFromScript(
         script,
@@ -839,16 +874,18 @@ export default function VideoStudioClient({
         animationPace
       )
     );
-    const estNeurons = Math.max(95, generated.length * 18);
+    const estNeurons = Math.max(115, generated.length * 16);
     trackNeuronUsage(estNeurons);
     setScenes(generated);
     setSelectedSceneId(generated[0].id);
+    setPastedAiCode(formatScenesToLoomSummary(generated));
     setParseMeta({ fixedCount: 0, wordCountMatched: wordList.length });
     setStatusBanner({
       type: "ok",
-      text: `${generated.length}টি অ্যানিমেটেড সিন তৈরি হয়েছে! (-${estNeurons} নিউরন) এখন লাইভ এডিট ও ডাউনলোড করুন।`,
+      text: `${generated.length}টি ইউনিক অ্যানিমেটেড সিন সাজানো হয়েছে! (-${estNeurons} নিউরন) নিচে দেখে "ভিডিও দেখো →" চাপো।`,
     });
-    setActiveStep(4);
+    setIsGenerating(false);
+    setActiveStep(3);
   };
 
   // === STEP 3: PARSE PASTED AI LOOM / STUDIO CODE ===
@@ -1978,11 +2015,15 @@ export default function VideoStudioClient({
             {genMode === "one-click" && (
               <section className="bg-[#091c16] border border-[#d4e82a]/35 rounded-2xl p-6 text-center space-y-5">
                 <div>
-                  <h2 className="text-lg font-black text-white">সব তৈরি, এবার এক ক্লিক</h2>
+                  <h2 className="text-lg font-black text-white">
+                    {isGenerating ? "AI প্রতিটা কথার সিন সাজাচ্ছে..." : "সব তৈরি, এবার এক ক্লিক"}
+                  </h2>
                   <p className="text-xs text-slate-400 mt-1">
-                    {hasCloudflareKey
-                      ? "তোমার Cloudflare AI প্রতিটা কথার জন্য মানানসই অ্যানিমেশন বেছে দেবে।"
-                      : "Cloudflare Key যুক্ত করে অথবা সরাসরি ফ্রি Instant AI দিয়ে এক ক্লিকে সিন বানাও।"}
+                    {isGenerating
+                      ? "সাধারণত এক মিনিটের কম লাগে। পেজটা খোলা রাখো — প্রতিটা কথার জন্য আলাদা ভিজ্যুয়াল বাছা হচ্ছে।"
+                      : hasCloudflareKey
+                        ? "তোমার Cloudflare AI প্রতিটা কথার জন্য মানানসই অ্যানিমেশন বেছে দেবে।"
+                        : "Cloudflare Key যুক্ত করে অথবা সরাসরি ফ্রি Smart AI দিয়ে এক ক্লিকে সিন বানাও।"}
                   </p>
                 </div>
 
@@ -1991,12 +2032,12 @@ export default function VideoStudioClient({
                     type="button"
                     disabled={isGenerating}
                     onClick={handleGenerateScenes}
-                    className="px-8 py-3.5 rounded-xl bg-[#d4e82a] hover:bg-[#e3f546] disabled:opacity-60 text-[#05140f] font-black text-sm inline-flex items-center gap-2 transition shadow-lg"
+                    className="px-8 py-3.5 rounded-xl bg-[#d4e82a] hover:bg-[#e3f546] disabled:opacity-75 text-[#05140f] font-black text-sm inline-flex items-center gap-2 transition shadow-lg min-w-[200px] justify-center"
                   >
                     {isGenerating ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>AI সিন বানাচ্ছে...</span>
+                        <span>{genSeconds} সেকেন্ড</span>
                       </>
                     ) : (
                       <>

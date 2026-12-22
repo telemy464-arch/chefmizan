@@ -760,16 +760,15 @@ export function renderMotionFrame({
   const shouldDrawMain = scene.showMainAnimation !== false || !sceneImage;
   const activeTextEffect: TextEffectType = scene.textEffect || "none";
 
-  // Expressive Character + Glossy Emoji Medallion (placed cleanly in top-visual zone)
+  // Expressive Character + Glossy Emoji Medallion (only when explicitly chosen by user)
   const inferredVisuals = inferVisualsFromText(scene.headline || "", 0);
-  const activeCharacter: VisualCharacterType =
-    scene.character !== undefined ? scene.character : inferredVisuals.character;
+  const activeCharacter: VisualCharacterType = scene.character || "none";
   const activeEmoji = scene.emoji || inferredVisuals.emoji;
 
-  if (shouldDrawMain && scene.template !== "green-screen") {
-    const medRadius = (isPortrait ? 52 : 44) * scale;
+  if (shouldDrawMain && scene.template !== "green-screen" && activeCharacter !== "none") {
+    const medRadius = (isPortrait ? 46 : 40) * scale;
     const medX = isPortrait ? cx : width - 92 * scale;
-    const medY = isPortrait ? 132 * scale : 96 * scale;
+    const medY = isPortrait ? 120 * scale : 92 * scale;
     drawVisualCharacterBadge({
       ctx,
       character: activeCharacter,
@@ -788,46 +787,74 @@ export function renderMotionFrame({
   switch (scene.template) {
     /* ==================== 19 PRO MOTION EFFECTS & TEMPLATES ==================== */
     case "orbit-effect": {
-      const orbitR = Math.min(width, height) * (isPortrait ? 0.31 : 0.28);
-      const orbitCy = cy + (isPortrait ? 10 : -10) * scale;
-      // Glowing orbital rings
-      ctx.save();
-      ctx.strokeStyle = theme.surfaceBorder;
-      ctx.lineWidth = 2 * scale;
-      ctx.setLineDash([8 * scale, 8 * scale]);
-      ctx.beginPath();
-      ctx.arc(cx, orbitCy, orbitR, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
+      // Studio Audio / Voice Waveform Visualizer with Glowing Mic Core (00:30-00:32 look)
+      const waveCy = cy - (isPortrait ? 30 : 20) * scale;
+      const topLabelY = waveCy - (isPortrait ? 175 : 145) * scale;
 
-      // 6 orbiting expressive emoji nodes
-      const labels = ["🤖", "🎬", "⚡", "💡", "🚀", "🔥"];
-      for (let i = 0; i < 6; i++) {
-        const angle = globalTime * 0.9 + (i * Math.PI * 2) / 6;
-        const nx = cx + Math.cos(angle) * orbitR;
-        const ny = orbitCy + Math.sin(angle) * orbitR * 0.65;
-        ctx.beginPath();
-        ctx.arc(nx, ny, 28 * scale, 0, Math.PI * 2);
-        ctx.fillStyle = i % 2 === 0 ? theme.primary : theme.surface;
+      ctx.save();
+      ctx.font = `800 ${Math.round(28 * scale)}px ${FONT_STACK}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = theme.primary;
+      ctx.fillText(scene.badge || "Audio & Guide", cx, topLabelY);
+
+      // Soft radial glow behind mic
+      const micGlow = ctx.createRadialGradient(cx, waveCy, 10 * scale, cx, waveCy, 190 * scale);
+      micGlow.addColorStop(0, theme.primary);
+      micGlow.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.globalAlpha = theme.isLight ? 0.16 : 0.25;
+      ctx.fillStyle = micGlow;
+      ctx.beginPath();
+      ctx.arc(cx, waveCy, 190 * scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // Left & Right animated dual-color waveform bars
+      const barOffsets = [-4, -3, -2, -1, 1, 2, 3, 4];
+      const baseHeights = [46, 86, 118, 66, 66, 118, 86, 46];
+      barOffsets.forEach((slot, idx) => {
+        const bx = cx + (slot < 0 ? slot * 28 - 64 : slot * 28 + 64) * scale;
+        const pulse = 0.55 + 0.45 * Math.abs(Math.sin(globalTime * 5.2 + idx * 0.9));
+        const bh = baseHeights[idx] * pulse * scale * easeOutBack((sceneElapsed - idx * 0.04) / 0.4);
+        const bw = 12 * scale;
+        drawRoundedRect(ctx, bx - bw / 2, waveCy - bh / 2, bw, Math.max(12 * scale, bh), 6 * scale);
+        ctx.fillStyle = idx % 2 === 0 ? "#c2510a" : theme.primary;
         ctx.fill();
-        ctx.strokeStyle = theme.primary;
-        ctx.lineWidth = 2.5 * scale;
-        ctx.stroke();
-        ctx.font = `${Math.round(24 * scale)}px ${FONT_STACK}`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(labels[i], nx, ny + 2 * scale);
-      }
+      });
+
+      // Center Glowing Mic Circle
+      const micR = 64 * scale * easeOutBack(sceneElapsed / 0.5);
+      ctx.shadowColor = theme.isLight ? "rgba(37, 99, 235, 0.28)" : "rgba(0,0,0,0.45)";
+      ctx.shadowBlur = 28 * scale;
+      ctx.beginPath();
+      ctx.arc(cx, waveCy, Math.max(4, micR), 0, Math.PI * 2);
+      ctx.fillStyle = theme.primary;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Crisp white vector microphone inside circle
+      ctx.strokeStyle = "#ffffff";
+      ctx.fillStyle = "#ffffff";
+      ctx.lineWidth = 4 * scale;
+      drawRoundedRect(ctx, cx - 12 * scale, waveCy - 24 * scale, 24 * scale, 34 * scale, 12 * scale);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx, waveCy - 2 * scale, 22 * scale, 0.1 * Math.PI, 0.9 * Math.PI);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx, waveCy + 20 * scale);
+      ctx.lineTo(cx, waveCy + 30 * scale);
+      ctx.stroke();
       ctx.restore();
 
-      drawBadge(ctx, scene.badge || "ORBIT EFFECT", cx, orbitCy - orbitR - 48 * scale, theme, scale, enterT);
+      // Clean bold headline underneath
       drawAnimatedTextEffect({
         ctx,
         text: scene.headline,
         cx,
-        cy: orbitCy,
-        maxWidth: orbitR * 1.6,
-        fontSize: Math.round((isPortrait ? 40 : 46) * scale),
+        cy: waveCy + (isPortrait ? 155 : 130) * scale,
+        maxWidth: contentMaxW,
+        fontSize: Math.round((isPortrait ? 46 : 52) * scale),
         theme,
         effect: activeTextEffect,
         elapsed: sceneElapsed,
@@ -838,49 +865,114 @@ export function renderMotionFrame({
     }
 
     case "chat-takeover": {
-      const topY = (isPortrait ? 150 : 76) * scale;
-      drawBadge(ctx, scene.badge || "CHAT TAKEOVER", cx, topY, theme, scale, enterT);
-      const chatW = Math.min(contentMaxW, (isPortrait ? 620 : 760) * scale);
-      const chatH = (isPortrait ? 520 : 390) * scale;
+      // Authentic Floating AI Chat Window (Claude / ChatGPT look — 00:21-00:23)
+      const chatW = Math.min(contentMaxW, (isPortrait ? 600 : 760) * scale);
+      const chatH = (isPortrait ? 520 : 410) * scale;
       const boxX = cx - chatW / 2;
-      const boxY = topY + 64 * scale;
+      const boxY = cy - chatH / 2 - 20 * scale;
+      const winPop = easeOutBack(sceneElapsed / 0.5);
 
-      drawRoundedRect(ctx, boxX, boxY, chatW, chatH, 26 * scale);
-      ctx.fillStyle = theme.surface;
+      ctx.save();
+      ctx.translate(cx, boxY + chatH / 2);
+      ctx.scale(0.92 + 0.08 * clamp01(winPop), 0.92 + 0.08 * clamp01(winPop));
+      ctx.translate(-cx, -(boxY + chatH / 2));
+
+      // Elevated soft-shadow card
+      ctx.shadowColor = theme.isLight ? "rgba(15, 23, 42, 0.14)" : "rgba(0, 0, 0, 0.5)";
+      ctx.shadowBlur = 40 * scale;
+      ctx.shadowOffsetY = 14 * scale;
+      drawRoundedRect(ctx, boxX, boxY, chatW, chatH, 24 * scale);
+      ctx.fillStyle = theme.isLight ? "#ffffff" : theme.surface;
       ctx.fill();
-      ctx.strokeStyle = theme.surfaceBorder;
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.strokeStyle = theme.isLight ? "rgba(15, 23, 42, 0.1)" : theme.surfaceBorder;
       ctx.lineWidth = 2 * scale;
       ctx.stroke();
 
-      const msgs = [
-        { from: "me", text: scene.headline },
-        { from: "ai", text: scene.subtitle || scene.items?.[0] || "১ ক্লিকেই অ্যানিমেটেড ভিডিও রেডি!" },
-        { from: "me", text: scene.items?.[1] || "দারুণ! এখনই ডাউনলোড করি" },
-      ];
+      // App Header Bar
+      const headerH = 66 * scale;
+      ctx.beginPath();
+      ctx.moveTo(boxX, boxY + headerH);
+      ctx.lineTo(boxX + chatW, boxY + headerH);
+      ctx.strokeStyle = theme.isLight ? "rgba(15, 23, 42, 0.08)" : "rgba(255,255,255,0.08)";
+      ctx.lineWidth = 1.5 * scale;
+      ctx.stroke();
 
-      msgs.forEach((m, i) => {
-        const mt = easeOutBack((sceneElapsed - 0.2 - i * 0.55) / 0.45);
-        const bw = chatW * 0.72;
-        const bh = 86 * scale;
-        const bx = m.from === "me" ? boxX + chatW - bw - 26 * scale : boxX + 26 * scale;
-        const by = boxY + (36 + i * 112) * scale + (1 - clamp01(mt)) * 28 * scale;
+      // App icon pill + name (Claude / ChatGPT / AI)
+      drawRoundedRect(ctx, boxX + 22 * scale, boxY + 15 * scale, 36 * scale, 36 * scale, 10 * scale);
+      ctx.fillStyle = theme.isLight ? "#fff7ed" : "rgba(251, 146, 60, 0.18)";
+      ctx.fill();
+      ctx.font = `900 ${Math.round(20 * scale)}px ${FONT_STACK}`;
+      ctx.fillStyle = "#ea580c";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("✺", boxX + 40 * scale, boxY + 34 * scale);
 
-        ctx.save();
-        ctx.globalAlpha *= clamp01(mt);
-        drawRoundedRect(ctx, bx, by, bw, bh, 20 * scale);
-        ctx.fillStyle = m.from === "me" ? theme.primary : theme.isLight ? "#e2e8f0" : "rgba(255,255,255,0.1)";
+      ctx.font = `800 ${Math.round(22 * scale)}px ${FONT_STACK}`;
+      ctx.fillStyle = theme.textPrimary;
+      ctx.textAlign = "left";
+      ctx.fillText(scene.badge || "Claude", boxX + 70 * scale, boxY + 34 * scale);
+
+      // 1. User Prompt Bubble (right-aligned, progressive typing with cursor)
+      const promptText = scene.items?.[0] || scene.headline;
+      const typeRatio = clamp01((sceneElapsed - 0.15) / 0.95);
+      const visibleChars = Math.max(1, Math.ceil(promptText.length * typeRatio));
+      const typedPrompt = promptText.slice(0, visibleChars) + (typeRatio < 1 ? " |" : "");
+
+      ctx.font = `700 ${Math.round(22 * scale)}px ${FONT_STACK}`;
+      const pW = Math.min(chatW * 0.72, Math.max(180 * scale, ctx.measureText(promptText).width + 48 * scale));
+      const pH = 68 * scale;
+      const pX = boxX + chatW - pW - 26 * scale;
+      const pY = boxY + headerH + 30 * scale;
+
+      drawRoundedRect(ctx, pX, pY, pW, pH, 16 * scale);
+      ctx.fillStyle = theme.isLight ? "#f1f5f9" : "rgba(255,255,255,0.1)";
+      ctx.fill();
+      ctx.fillStyle = theme.textPrimary;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(typedPrompt, pX + 22 * scale, pY + pH / 2 + 1);
+
+      // 2. AI Typing Dots -> AI Reply Bubble (left-aligned)
+      const replyY = pY + pH + 34 * scale;
+      if (sceneElapsed > 0.95) {
+        // AI icon on left
+        drawRoundedRect(ctx, boxX + 24 * scale, replyY + 4 * scale, 34 * scale, 34 * scale, 9 * scale);
+        ctx.fillStyle = theme.isLight ? "#fff7ed" : "rgba(251, 146, 60, 0.18)";
         ctx.fill();
+        ctx.font = `900 ${Math.round(18 * scale)}px ${FONT_STACK}`;
+        ctx.fillStyle = "#ea580c";
+        ctx.textAlign = "center";
+        ctx.fillText("✺", boxX + 41 * scale, replyY + 22 * scale);
 
-        ctx.font = `700 ${Math.round(21 * scale)}px ${FONT_STACK}`;
-        ctx.fillStyle = m.from === "me" ? "#05140f" : theme.textPrimary;
-        ctx.textAlign = "left";
-        ctx.textBaseline = "middle";
-        const mLines = wrapText(ctx, m.text, bw - 36 * scale, 2);
-        mLines.forEach((ml, li) => {
-          ctx.fillText(ml, bx + 20 * scale, by + bh / 2 - ((mLines.length - 1) * 13 * scale) + li * 26 * scale);
-        });
-        ctx.restore();
-      });
+        if (sceneElapsed < 1.55) {
+          // Animated bouncing 3 dots
+          for (let d = 0; d < 3; d++) {
+            const dotBob = Math.sin(globalTime * 10 + d * 1.1) * 4 * scale;
+            ctx.beginPath();
+            ctx.arc(boxX + (80 + d * 16) * scale, replyY + 21 * scale + dotBob, 5 * scale, 0, Math.PI * 2);
+            ctx.fillStyle = theme.textMuted;
+            ctx.fill();
+          }
+        } else {
+          // Crisp AI Reply text
+          const replyT = easeOutCubic((sceneElapsed - 1.55) / 0.4);
+          const replyText = scene.items?.[1] || scene.subtitle || "বুঝেছি! সব রেডি করছি।";
+          ctx.save();
+          ctx.globalAlpha *= replyT;
+          ctx.font = `800 ${Math.round(24 * scale)}px ${FONT_STACK}`;
+          ctx.fillStyle = theme.textPrimary;
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          const rLines = wrapText(ctx, replyText, chatW - 110 * scale, 2);
+          rLines.forEach((rl, ri) => {
+            ctx.fillText(rl, boxX + 74 * scale, replyY + (22 + ri * 32) * scale);
+          });
+          ctx.restore();
+        }
+      }
+      ctx.restore();
       break;
     }
 
@@ -953,94 +1045,106 @@ export function renderMotionFrame({
     }
 
     case "checklist-pop": {
-      const topY = (isPortrait ? 165 : 86) * scale;
-      drawBadge(ctx, scene.badge || "CHECKLIST POP", cx, topY, theme, scale, enterT);
-      drawAnimatedTextEffect({
-        ctx,
-        text: scene.headline,
-        cx,
-        cy: topY + 86 * scale,
-        maxWidth: contentMaxW,
-        fontSize: Math.round((isPortrait ? 36 : 42) * scale),
-        theme,
-        effect: activeTextEffect,
-        elapsed: sceneElapsed,
-        duration: scene.duration,
-        scale,
-      });
+      // Elevated Soft-Shadow Card with Sequential Popping Inner Rows (00:07-00:10 & 00:38-00:41 look)
+      const items = (
+        scene.items && scene.items.length > 0
+          ? scene.items
+          : ["ক্যারেক্টার", "ভয়েস", "ক্যাপশন"]
+      ).slice(0, 4);
+      const cardW = Math.min(contentMaxW, (isPortrait ? 590 : 740) * scale);
+      const rowH = 66 * scale;
+      const cardH = (96 + items.length * (rowH + 14 * scale)) * scale;
+      const cardX = cx - cardW / 2;
+      const cardY = cy - cardH / 2 - 20 * scale;
 
-      const items = (scene.items && scene.items.length > 0 ? scene.items : ["Fast Setup", "Pro Motion", "Free HD Export"]).slice(0, 4);
-      const rowW = Math.min(contentMaxW, (isPortrait ? 600 : 780) * scale);
-      const rowH = 76 * scale;
-      const startY = topY + 175 * scale;
+      ctx.save();
+      ctx.shadowColor = theme.isLight ? "rgba(15, 23, 42, 0.12)" : "rgba(0,0,0,0.45)";
+      ctx.shadowBlur = 36 * scale;
+      ctx.shadowOffsetY = 12 * scale;
+      drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 24 * scale);
+      ctx.fillStyle = theme.isLight ? "#ffffff" : theme.surface;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.strokeStyle = theme.isLight ? "rgba(15, 23, 42, 0.08)" : theme.surfaceBorder;
+      ctx.lineWidth = 2 * scale;
+      ctx.stroke();
 
+      // Header icon + title inside card
+      ctx.font = `800 ${Math.round(24 * scale)}px ${FONT_STACK}`;
+      ctx.fillStyle = theme.textPrimary;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`${scene.emoji || "📑"}  ${scene.headline}`, cardX + 28 * scale, cardY + 46 * scale);
+
+      // Sequential popping rows
       items.forEach((it, i) => {
-        const pt = easeOutBack((sceneElapsed - 0.25 - i * 0.26) / 0.45);
-        const ry = startY + i * (rowH + 18 * scale);
+        const pt = easeOutBack((sceneElapsed - 0.18 - i * 0.45) / 0.45);
+        const ry = cardY + 86 * scale + i * (rowH + 14 * scale) + (1 - clamp01(pt)) * 18 * scale;
         ctx.save();
         ctx.globalAlpha *= clamp01(pt);
-        ctx.translate(cx, ry + rowH / 2);
-        const s = 0.8 + 0.2 * clamp01(pt);
-        ctx.scale(s, s);
-        drawRoundedRect(ctx, -rowW / 2, -rowH / 2, rowW, rowH, 18 * scale);
-        ctx.fillStyle = theme.surface;
+        drawRoundedRect(ctx, cardX + 24 * scale, ry, cardW - 48 * scale, rowH, 14 * scale);
+        ctx.fillStyle = theme.isLight ? "#f8fafc" : "rgba(255,255,255,0.05)";
         ctx.fill();
-        ctx.strokeStyle = theme.primary;
-        ctx.lineWidth = 2 * scale;
+        ctx.strokeStyle = theme.isLight ? "rgba(15, 23, 42, 0.12)" : theme.surfaceBorder;
+        ctx.lineWidth = 1.5 * scale;
         ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(-rowW / 2 + 38 * scale, 0, 18 * scale, 0, Math.PI * 2);
-        ctx.fillStyle = theme.primary;
-        ctx.fill();
-        ctx.font = `900 ${Math.round(18 * scale)}px ${FONT_STACK}`;
-        ctx.fillStyle = "#05140f";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText("✓", -rowW / 2 + 38 * scale, 1);
 
         ctx.font = `700 ${Math.round(23 * scale)}px ${FONT_STACK}`;
         ctx.fillStyle = theme.textPrimary;
         ctx.textAlign = "left";
-        ctx.fillText(it.slice(0, 48), -rowW / 2 + 74 * scale, 1);
+        ctx.textBaseline = "middle";
+        ctx.fillText(it.slice(0, 42), cardX + 44 * scale, ry + rowH / 2 + 1);
         ctx.restore();
       });
+      ctx.restore();
       break;
     }
 
     case "headline-stack": {
+      // Two Crisp Outlined Stacked Rounded Cards (00:34-00:36 Remotion / Template look)
       const words = scene.headline.trim().split(/\s+/).filter(Boolean);
-      const third = Math.max(1, Math.ceil(words.length / 3));
-      const rows = [
-        words.slice(0, third).join(" "),
-        words.slice(third, third * 2).join(" "),
-        words.slice(third * 2).join(" "),
-      ].filter(Boolean);
+      const topWord = scene.leftTitle || words.slice(0, Math.ceil(words.length / 2)).join(" ") || scene.headline;
+      const bottomWord =
+        scene.rightTitle ||
+        words.slice(Math.ceil(words.length / 2)).join(" ") ||
+        scene.subtitle ||
+        "Template";
+      const cardW = Math.min(contentMaxW, (isPortrait ? 580 : 680) * scale);
+      const cardH = (isPortrait ? 142 : 126) * scale;
+      const gap = 26 * scale;
+      const topY = cy - cardH - gap / 2 - 10 * scale;
+      const botY = cy + gap / 2 - 10 * scale;
 
-      const barH = (isPortrait ? 92 : 96) * scale;
-      const startY = cy - ((rows.length - 1) * (barH + 16 * scale)) / 2;
+      const pair = [
+        { label: topWord, y: topY, border: theme.primary, text: theme.textPrimary, delay: 0.05 },
+        { label: bottomWord, y: botY, border: "#c2510a", text: "#c2510a", delay: 0.45 },
+      ];
 
-      rows.forEach((row, i) => {
-        const rt = easeOutBack((sceneElapsed - i * 0.2) / 0.5);
-        const y = startY + i * (barH + 16 * scale);
-        const dir = i % 2 === 0 ? -1 : 1;
-        const xOff = (1 - clamp01(rt)) * 180 * scale * dir;
-
+      pair.forEach((p) => {
+        const t = easeOutBack((sceneElapsed - p.delay) / 0.5);
         ctx.save();
-        ctx.globalAlpha *= clamp01(rt);
-        ctx.font = `900 ${Math.round((isPortrait ? 42 : 52) * scale)}px ${FONT_STACK}`;
-        const tw = Math.min(contentMaxW, ctx.measureText(row).width + 64 * scale);
-        drawRoundedRect(ctx, cx - tw / 2 + xOff, y - barH / 2, tw, barH, 18 * scale);
-        ctx.fillStyle = i === 1 ? theme.primary : theme.surface;
+        ctx.globalAlpha *= clamp01(t);
+        ctx.translate(cx, p.y + cardH / 2);
+        const s = 0.88 + 0.12 * clamp01(t);
+        ctx.scale(s, s);
+        ctx.shadowColor = theme.isLight ? "rgba(15, 23, 42, 0.1)" : "rgba(0,0,0,0.4)";
+        ctx.shadowBlur = 28 * scale;
+        ctx.shadowOffsetY = 10 * scale;
+        drawRoundedRect(ctx, -cardW / 2, -cardH / 2, cardW, cardH, 24 * scale);
+        ctx.fillStyle = theme.isLight ? "#ffffff" : theme.surface;
         ctx.fill();
-        ctx.strokeStyle = theme.primary;
-        ctx.lineWidth = 2 * scale;
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.strokeStyle = p.border;
+        ctx.lineWidth = 3.5 * scale;
         ctx.stroke();
 
-        ctx.fillStyle = i === 1 ? "#05140f" : theme.textPrimary;
+        ctx.font = `900 ${Math.round((isPortrait ? 50 : 54) * scale)}px ${FONT_STACK}`;
+        ctx.fillStyle = p.text;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(row, cx + xOff, y + 2);
+        ctx.fillText(p.label.slice(0, 24), 0, 2);
         ctx.restore();
       });
       break;
@@ -1151,39 +1255,54 @@ export function renderMotionFrame({
     }
 
     case "studio-reveal": {
-      const revealT = easeOutCubic(sceneElapsed / 0.7);
-      drawBadge(ctx, scene.badge || "STUDIO REVEAL", cx, cy - 155 * scale, theme, scale, enterT);
-      drawAnimatedTextEffect({
-        ctx,
-        text: scene.headline,
-        cx,
-        cy: cy - 10 * scale,
-        maxWidth: contentMaxW,
-        fontSize: Math.round((isPortrait ? 48 : 58) * scale),
-        theme,
-        effect: activeTextEffect === "none" ? "quick-text-branding" : activeTextEffect,
-        elapsed: sceneElapsed,
-        duration: scene.duration,
-        scale,
-      });
+      // Glossy 3D Shining Pill Button with Diagonal Light-Sheen Sweep (00:24 SKILL.md look!)
+      const btnW = Math.min(contentMaxW, (isPortrait ? 560 : 640) * scale);
+      const btnH = (isPortrait ? 156 : 144) * scale;
+      const bx = cx - btnW / 2;
+      const by = cy - btnH / 2 - 20 * scale;
+      const pop = easeOutBack(sceneElapsed / 0.55);
+
+      ctx.save();
+      ctx.translate(cx, by + btnH / 2);
+      ctx.scale(0.86 + 0.14 * clamp01(pop), 0.86 + 0.14 * clamp01(pop));
+      ctx.translate(-cx, -(by + btnH / 2));
+
+      // Elevated soft blue/accent shadow
+      ctx.shadowColor = theme.isLight ? "rgba(37, 99, 235, 0.35)" : "rgba(0,0,0,0.5)";
+      ctx.shadowBlur = 36 * scale;
+      ctx.shadowOffsetY = 16 * scale;
+      drawRoundedRect(ctx, bx, by, btnW, btnH, 26 * scale);
+      ctx.fillStyle = theme.primary;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+
+      // Sweeping diagonal glossy light sheen across button
+      ctx.save();
+      drawRoundedRect(ctx, bx, by, btnW, btnH, 26 * scale);
+      ctx.clip();
+      const sheenX = bx + (((globalTime * 0.65) % 1.8) - 0.3) * btnW;
+      const sheenGrad = ctx.createLinearGradient(sheenX, by, sheenX + 140 * scale, by + btnH);
+      sheenGrad.addColorStop(0, "rgba(255,255,255,0)");
+      sheenGrad.addColorStop(0.5, "rgba(255,255,255,0.28)");
+      sheenGrad.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = sheenGrad;
+      ctx.fillRect(bx, by, btnW, btnH);
+      ctx.restore();
+
+      // Crisp bold white label inside button
+      ctx.font = `900 ${Math.round((isPortrait ? 44 : 48) * scale)}px ${FONT_STACK}`;
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(scene.headline.slice(0, 24), cx, by + btnH / 2 + 2);
 
       if (scene.subtitle) {
-        ctx.font = `500 ${Math.round(23 * scale)}px ${FONT_STACK}`;
+        ctx.font = `700 ${Math.round(24 * scale)}px ${FONT_STACK}`;
         ctx.fillStyle = theme.textMuted;
-        ctx.textAlign = "center";
-        ctx.fillText(scene.subtitle, cx, cy + 125 * scale);
+        ctx.fillText(scene.subtitle.slice(0, 40), cx, by + btnH + 46 * scale);
       }
-
-      // Dual cinematic shutter bars sweeping open
-      if (revealT < 0.99) {
-        const shutterH = (height / 2) * (1 - revealT);
-        ctx.fillStyle = "#040d0a";
-        ctx.fillRect(0, 0, width, shutterH);
-        ctx.fillRect(0, height - shutterH, width, shutterH);
-        ctx.fillStyle = theme.primary;
-        ctx.fillRect(0, shutterH - 3 * scale, width, 3 * scale);
-        ctx.fillRect(0, height - shutterH, width, 3 * scale);
-      }
+      ctx.restore();
       break;
     }
 
@@ -1235,49 +1354,83 @@ export function renderMotionFrame({
     }
 
     case "paper-cutout": {
-      const cw = Math.min(contentMaxW, (isPortrait ? 580 : 780) * scale);
-      const ch = (isPortrait ? 420 : 340) * scale;
+      // Verified Creator Profile Pill with Avatar + Green Online Dot + Blue Checkmark (01:04 look!)
+      const pillW = Math.min(contentMaxW, (isPortrait ? 600 : 720) * scale);
+      const pillH = (isPortrait ? 148 : 138) * scale;
+      const px = cx - pillW / 2;
+      const py = cy - pillH / 2 - 20 * scale;
       const pop = easeOutBack(sceneElapsed / 0.55);
 
       ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(-0.03 * clamp01(pop));
-      ctx.scale(0.85 + 0.15 * clamp01(pop), 0.85 + 0.15 * clamp01(pop));
+      ctx.translate(cx, py + pillH / 2);
+      ctx.scale(0.88 + 0.12 * clamp01(pop), 0.88 + 0.12 * clamp01(pop));
+      ctx.translate(-cx, -(py + pillH / 2));
 
-      // Hard cutout shadow
-      drawRoundedRect(ctx, -cw / 2 + 16 * scale, -ch / 2 + 18 * scale, cw, ch, 12 * scale);
-      ctx.fillStyle = "rgba(0, 0, 0, 0.38)";
+      // Soft ambient glow + floating white/glass pill
+      ctx.shadowColor = theme.isLight ? "rgba(37, 99, 235, 0.16)" : "rgba(0,0,0,0.45)";
+      ctx.shadowBlur = 42 * scale;
+      ctx.shadowOffsetY = 14 * scale;
+      drawRoundedRect(ctx, px, py, pillW, pillH, pillH / 2);
+      ctx.fillStyle = theme.isLight ? "#ffffff" : theme.surface;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.strokeStyle = theme.isLight ? "rgba(15, 23, 42, 0.12)" : theme.surfaceBorder;
+      ctx.lineWidth = 2 * scale;
+      ctx.stroke();
+
+      // Circular Avatar on left with animated blue ring
+      const avR = 46 * scale;
+      const avX = px + 26 * scale + avR;
+      const avY = py + pillH / 2;
+      ctx.beginPath();
+      ctx.arc(avX, avY, avR + 6 * scale, -Math.PI * 0.6, Math.PI * 0.8);
+      ctx.strokeStyle = theme.primary;
+      ctx.lineWidth = 4 * scale;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(avX, avY, avR, 0, Math.PI * 2);
+      ctx.fillStyle = "#b45309";
       ctx.fill();
 
-      // Tactile warm paper card
-      drawRoundedRect(ctx, -cw / 2, -ch / 2, cw, ch, 12 * scale);
-      ctx.fillStyle = "#faf5eb";
+      // Stylized white silhouette inside avatar
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(avX, avY - 12 * scale, 15 * scale, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = "#d6c7ae";
+      ctx.beginPath();
+      ctx.arc(avX, avY + 34 * scale, 26 * scale, Math.PI, Math.PI * 2);
+      ctx.fill();
+
+      // Green live online dot
+      ctx.beginPath();
+      ctx.arc(avX + avR * 0.72, avY + avR * 0.72, 10 * scale, 0, Math.PI * 2);
+      ctx.fillStyle = "#10b981";
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff";
       ctx.lineWidth = 3 * scale;
       ctx.stroke();
 
-      // Tape strip on top
-      drawRoundedRect(ctx, -64 * scale, -ch / 2 - 14 * scale, 128 * scale, 28 * scale, 4 * scale);
-      ctx.fillStyle = theme.primary;
+      // Bold Creator Name
+      ctx.font = `900 ${Math.round((isPortrait ? 32 : 36) * scale)}px ${FONT_STACK}`;
+      ctx.fillStyle = theme.textPrimary;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(scene.headline.slice(0, 24), avX + avR + 28 * scale, avY + 2);
+
+      // Blue Verified Checkmark Badge on right
+      const vx = px + pillW - 50 * scale;
+      ctx.beginPath();
+      ctx.arc(vx, avY, 20 * scale, 0, Math.PI * 2);
+      ctx.fillStyle = "#2563eb";
       ctx.fill();
+      ctx.font = `900 ${Math.round(20 * scale)}px ${FONT_STACK}`;
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "center";
+      ctx.fillText("✓", vx, avY + 1);
 
       ctx.restore();
-
-      drawAnimatedTextEffect({
-        ctx,
-        text: scene.headline,
-        cx,
-        cy,
-        maxWidth: cw - 68 * scale,
-        fontSize: Math.round((isPortrait ? 40 : 48) * scale),
-        theme,
-        effect: activeTextEffect,
-        elapsed: sceneElapsed,
-        duration: scene.duration,
-        scale,
-        overrideColor: "#1c1917",
-      });
       break;
     }
 
@@ -1365,40 +1518,72 @@ export function renderMotionFrame({
     }
 
     case "liquid-glass": {
-      const gw = Math.min(contentMaxW, (isPortrait ? 600 : 820) * scale);
-      const gh = (isPortrait ? 420 : 350) * scale;
-      const gx = cx - gw / 2;
-      const gy = cy - gh / 2;
+      // 3 Floating 3D Isometric Colored Cubes above Bold Headline (00:55-00:58 look!)
+      const drawIsoCube = (
+        x: number,
+        y: number,
+        r: number,
+        topCol: string,
+        leftCol: string,
+        rightCol: string,
+        delay: number
+      ) => {
+        const t = easeOutBack((sceneElapsed - delay) / 0.5);
+        const bob = Math.sin(globalTime * 2.8 + delay * 5) * 6 * scale;
+        ctx.save();
+        ctx.globalAlpha *= clamp01(t);
+        ctx.translate(x, y + bob);
+        const s = 0.7 + 0.3 * clamp01(t);
+        ctx.scale(s, s);
+        const dx = r * 0.866;
+        const dy = r * 0.5;
 
-      // Frosted translucent glass card
-      drawRoundedRect(ctx, gx, gy, gw, gh, 32 * scale);
-      ctx.fillStyle = theme.isLight ? "rgba(255,255,255,0.65)" : "rgba(255,255,255,0.09)";
-      ctx.fill();
-      ctx.strokeStyle = "rgba(255,255,255,0.32)";
-      ctx.lineWidth = 2.5 * scale;
-      ctx.stroke();
+        // Top face
+        ctx.beginPath();
+        ctx.moveTo(0, -r);
+        ctx.lineTo(dx, -dy);
+        ctx.lineTo(0, 0);
+        ctx.lineTo(-dx, -dy);
+        ctx.closePath();
+        ctx.fillStyle = topCol;
+        ctx.fill();
 
-      // Drifting liquid diagonal sheen highlight
-      ctx.save();
-      drawRoundedRect(ctx, gx, gy, gw, gh, 32 * scale);
-      ctx.clip();
-      const sheenX = gx + ((globalTime * 0.45) % 1.4) * gw - 120 * scale;
-      const sheenGrad = ctx.createLinearGradient(sheenX, gy, sheenX + 160 * scale, gy + gh);
-      sheenGrad.addColorStop(0, "rgba(255,255,255,0)");
-      sheenGrad.addColorStop(0.5, "rgba(255,255,255,0.18)");
-      sheenGrad.addColorStop(1, "rgba(255,255,255,0)");
-      ctx.fillStyle = sheenGrad;
-      ctx.fillRect(gx, gy, gw, gh);
-      ctx.restore();
+        // Left face
+        ctx.beginPath();
+        ctx.moveTo(-dx, -dy);
+        ctx.lineTo(0, 0);
+        ctx.lineTo(0, r);
+        ctx.lineTo(-dx, dy);
+        ctx.closePath();
+        ctx.fillStyle = leftCol;
+        ctx.fill();
 
-      drawBadge(ctx, scene.badge || "LIQUID GLASS", cx, gy + 36 * scale, theme, scale, enterT);
+        // Right face
+        ctx.beginPath();
+        ctx.moveTo(dx, -dy);
+        ctx.lineTo(0, 0);
+        ctx.lineTo(0, r);
+        ctx.lineTo(dx, dy);
+        ctx.closePath();
+        ctx.fillStyle = rightCol;
+        ctx.fill();
+        ctx.restore();
+      };
+
+      const cubeR = (isPortrait ? 68 : 58) * scale;
+      const baseCy = cy - (isPortrait ? 110 : 75) * scale;
+      // Top amber cube, bottom-left blue cube, bottom-right emerald cube
+      drawIsoCube(cx, baseCy - cubeR * 0.95, cubeR, "#d97706", "#b45309", "#92400e", 0.05);
+      drawIsoCube(cx - cubeR * 1.15, baseCy + cubeR * 0.35, cubeR, "#60a5fa", "#2563eb", "#1d4ed8", 0.22);
+      drawIsoCube(cx + cubeR * 1.15, baseCy + cubeR * 0.35, cubeR, "#10b981", "#059669", "#047857", 0.38);
+
       drawAnimatedTextEffect({
         ctx,
         text: scene.headline,
         cx,
-        cy: cy + 16 * scale,
-        maxWidth: gw - 70 * scale,
-        fontSize: Math.round((isPortrait ? 42 : 50) * scale),
+        cy: baseCy + cubeR * 2.15,
+        maxWidth: contentMaxW,
+        fontSize: Math.round((isPortrait ? 52 : 58) * scale),
         theme,
         effect: activeTextEffect,
         elapsed: sceneElapsed,
@@ -1540,149 +1725,184 @@ export function renderMotionFrame({
     }
 
     case "phone-mockup": {
-      const pw = (isPortrait ? 440 : 320) * scale;
-      const ph = (isPortrait ? 780 : 540) * scale;
+      // Realistic Social / Instagram DM Smartphone Frame (01:06-01:09 look)
+      const pw = (isPortrait ? 390 : 300) * scale;
+      const ph = (isPortrait ? 620 : 470) * scale;
       const px = cx - pw / 2;
-      const py = cy - ph / 2 - 20 * scale;
-      const floatY = Math.sin(globalTime * 2.2) * 8 * scale;
+      const py = cy - ph / 2 - 40 * scale;
+      const pop = easeOutBack(sceneElapsed / 0.55);
 
       ctx.save();
-      ctx.translate(0, floatY);
-      // Outer phone chassis
-      drawRoundedRect(ctx, px, py, pw, ph, 44 * scale);
-      ctx.fillStyle = "#090d16";
+      ctx.translate(cx, py + ph / 2);
+      ctx.scale(0.9 + 0.1 * clamp01(pop), 0.9 + 0.1 * clamp01(pop));
+      ctx.translate(-cx, -(py + ph / 2));
+
+      // Elevated shadow + dark outer bezel
+      ctx.shadowColor = theme.isLight ? "rgba(15, 23, 42, 0.22)" : "rgba(0,0,0,0.55)";
+      ctx.shadowBlur = 42 * scale;
+      ctx.shadowOffsetY = 18 * scale;
+      drawRoundedRect(ctx, px, py, pw, ph, 38 * scale);
+      ctx.fillStyle = "#0f172a";
       ctx.fill();
-      ctx.strokeStyle = theme.primary;
-      ctx.lineWidth = 4 * scale;
-      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
 
-      // Inner screen
-      drawRoundedRect(ctx, px + 14 * scale, py + 14 * scale, pw - 28 * scale, ph - 28 * scale, 34 * scale);
-      ctx.fillStyle = theme.surface;
+      // White/Clean inner screen
+      const pad = 11 * scale;
+      drawRoundedRect(ctx, px + pad, py + pad, pw - pad * 2, ph - pad * 2, 28 * scale);
+      ctx.fillStyle = theme.isLight ? "#ffffff" : theme.surface;
       ctx.fill();
 
-      // Dynamic Island notch
-      drawRoundedRect(ctx, cx - 44 * scale, py + 26 * scale, 88 * scale, 20 * scale, 10 * scale);
-      ctx.fillStyle = "#000000";
-      ctx.fill();
+      // Vibrant pink/accent top social header bar
+      ctx.save();
+      drawRoundedRect(ctx, px + pad, py + pad, pw - pad * 2, ph - pad * 2, 28 * scale);
+      ctx.clip();
+      const headH = 74 * scale;
+      ctx.fillStyle = "#ec4899";
+      ctx.fillRect(px + pad, py + pad, pw - pad * 2, headH);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = `800 ${Math.round(22 * scale)}px ${FONT_STACK}`;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`📷  ${scene.ctaText || scene.headline}`, px + pad + 20 * scale, py + pad + headH / 2 + 2);
 
-      drawBadge(ctx, scene.badge || "APP PREVIEW", cx, py + 84 * scale, theme, scale * 0.85, enterT);
-      drawAnimatedTextEffect({
-        ctx,
-        text: scene.headline,
-        cx,
-        cy: py + ph * 0.48,
-        maxWidth: pw - 64 * scale,
-        fontSize: Math.round((isPortrait ? 32 : 28) * scale),
-        theme,
-        effect: activeTextEffect,
-        elapsed: sceneElapsed,
-        duration: scene.duration,
-        scale,
-      });
-
-      if (scene.subtitle) {
-        ctx.font = `500 ${Math.round(17 * scale)}px ${FONT_STACK}`;
-        ctx.fillStyle = theme.textMuted;
+      // Popping DM message pill at bottom right
+      const dmT = easeOutBack((sceneElapsed - 0.45) / 0.45);
+      if (dmT > 0.05) {
+        const msg = scene.subtitle || "আমাকে DM করো";
+        ctx.font = `800 ${Math.round(21 * scale)}px ${FONT_STACK}`;
+        const mw = Math.min(pw * 0.72, ctx.measureText(msg).width + 44 * scale);
+        const mh = 52 * scale;
+        const mx = px + pw - pad - mw - 18 * scale;
+        const my = py + ph - pad - mh - 24 * scale + (1 - clamp01(dmT)) * 20 * scale;
+        ctx.globalAlpha *= clamp01(dmT);
+        drawRoundedRect(ctx, mx, my, mw, mh, 18 * scale);
+        ctx.fillStyle = "#a14e0b";
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
         ctx.textAlign = "center";
-        ctx.fillText(scene.subtitle.slice(0, 32), cx, py + ph * 0.72);
+        ctx.fillText(msg, mx + mw / 2, my + mh / 2 + 1);
       }
+      ctx.restore();
       ctx.restore();
       break;
     }
 
     /* ==================== CORE 10 SAAS TEMPLATES ==================== */
     case "hero-title": {
-      const badgeY = cy - (isPortrait ? 210 : 145) * scale;
-      drawBadge(ctx, scene.badge || "AI MOTION STUDIO", cx, badgeY, theme, scale, enterT);
+      // Horizontal Accent Block Wipe Reveal (00:00-00:03 MotionZ signature look!)
+      const wipeIn = clamp01(sceneElapsed / 0.45);
+      const wipeOut = clamp01((sceneElapsed - 0.45) / 0.42);
+      const fontSize = Math.round((isPortrait ? 58 : 66) * scale);
+      ctx.font = `900 ${fontSize}px ${FONT_STACK}`;
+      const lines = wrapText(ctx, scene.headline, contentMaxW, 3);
+      const lineH = fontSize * 1.24;
+      const startY = cy - 40 * scale - ((lines.length - 1) * lineH) / 2;
 
-      drawAnimatedTextEffect({
-        ctx,
-        text: scene.headline,
-        cx,
-        cy: cy - 15 * scale,
-        maxWidth: contentMaxW,
-        fontSize: Math.round((isPortrait ? 52 : 62) * scale),
-        theme,
-        effect: activeTextEffect,
-        elapsed: sceneElapsed,
-        duration: scene.duration,
-        scale,
+      lines.forEach((line, i) => {
+        const ly = startY + i * lineH;
+        const tw = Math.min(contentMaxW, ctx.measureText(line).width + 36 * scale);
+        const bh = fontSize * 1.15;
+
+        // Reveal text once block passes halfway
+        if (sceneElapsed >= 0.42) {
+          ctx.save();
+          ctx.fillStyle = theme.textPrimary;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(line, cx, ly);
+          ctx.restore();
+        }
+
+        // Sweeping accent block covering and then retracting to reveal crisp text
+        if (wipeOut < 1) {
+          const leftX = cx - tw / 2 + tw * easeOutCubic(wipeOut);
+          const curW = Math.max(0, tw * easeOutCubic(wipeIn) - tw * easeOutCubic(wipeOut));
+          if (curW > 2) {
+            ctx.fillStyle = theme.primary;
+            ctx.fillRect(leftX, ly - bh / 2, curW, bh);
+          }
+        }
       });
 
-      const barT = easeOutCubic((sceneElapsed - 0.35) / 0.5);
-      const barW = 140 * scale * barT;
-      const barY = cy + 92 * scale;
-      drawRoundedRect(ctx, cx - barW / 2, barY, Math.max(4, barW), 6 * scale, 3 * scale);
-      ctx.fillStyle = theme.primary;
-      ctx.fill();
-
       if (scene.subtitle) {
-        const subT = easeOutCubic((sceneElapsed - 0.45) / 0.55);
-        const subSize = Math.round((isPortrait ? 24 : 26) * scale);
-        ctx.font = `500 ${subSize}px ${FONT_STACK}`;
-        ctx.fillStyle = theme.textMuted;
-        ctx.textAlign = "center";
-        const subLines = wrapText(ctx, scene.subtitle, contentMaxW * 0.9, 2);
+        const subT = easeOutCubic((sceneElapsed - 0.55) / 0.5);
+        const subSize = Math.round((isPortrait ? 28 : 30) * scale);
         ctx.save();
         ctx.globalAlpha *= subT;
-        subLines.forEach((sl, i) => {
-          ctx.fillText(sl, cx, barY + (42 + i * (subSize * 1.35)) * scale + (1 - subT) * 18 * scale);
-        });
+        ctx.font = `700 ${subSize}px ${FONT_STACK}`;
+        ctx.fillStyle = theme.textMuted;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(
+          scene.subtitle.slice(0, 44),
+          cx,
+          startY + lines.length * lineH + 36 * scale + (1 - subT) * 16 * scale
+        );
         ctx.restore();
       }
       break;
     }
 
     case "kinetic-text": {
-      const badgeY = cy - (isPortrait ? 220 : 155) * scale;
-      drawBadge(ctx, scene.badge || "KEY POINT", cx, badgeY, theme, scale, enterT);
+      // Framed Clean Card with Animated Dual-Color Hand-Drawn Underline Sweep (00:51-00:53 look!)
+      const cardW = Math.min(contentMaxW, (isPortrait ? 600 : 760) * scale);
+      const cardH = (isPortrait ? 310 : 280) * scale;
+      const cardX = cx - cardW / 2;
+      const cardY = cy - cardH / 2 - 20 * scale;
+      const pop = easeOutBack(sceneElapsed / 0.5);
 
-      const words = scene.headline.trim().split(/\s+/).filter(Boolean);
-      const fontSize = Math.round((isPortrait ? 48 : 58) * scale);
-      ctx.font = `800 ${fontSize}px ${FONT_STACK}`;
-      const lines = wrapText(ctx, scene.headline, contentMaxW, 4);
-      const lineH = fontSize * 1.28;
-      const startY = cy - ((lines.length - 1) * lineH) / 2;
+      ctx.save();
+      ctx.translate(cx, cardY + cardH / 2);
+      ctx.scale(0.92 + 0.08 * clamp01(pop), 0.92 + 0.08 * clamp01(pop));
+      ctx.translate(-cx, -(cardY + cardH / 2));
 
-      let globalWordIdx = 0;
-      const activeWordProgress = (sceneElapsed / Math.max(1.2, scene.duration * 0.72)) * words.length;
+      ctx.shadowColor = theme.isLight ? "rgba(15, 23, 42, 0.1)" : "rgba(0,0,0,0.4)";
+      ctx.shadowBlur = 32 * scale;
+      ctx.shadowOffsetY = 12 * scale;
+      drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 26 * scale);
+      ctx.fillStyle = theme.isLight ? "#ffffff" : theme.surface;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.strokeStyle = theme.primary;
+      ctx.lineWidth = 3 * scale;
+      ctx.stroke();
 
-      lines.forEach((line, lineIdx) => {
-        const lineWords = line.split(/\s+/);
-        const totalLineW = ctx.measureText(line).width;
-        let cursorX = cx - totalLineW / 2;
-        const y = startY + lineIdx * lineH;
-
-        lineWords.forEach((word) => {
-          const wIdx = globalWordIdx++;
-          const popT = easeOutBack((activeWordProgress - wIdx) * 1.4);
-          const isHighlighted = Math.floor(activeWordProgress) === wIdx || wIdx === words.length - 1;
-          const wordW = ctx.measureText(word).width;
-          const spaceW = ctx.measureText(" ").width;
-
-          ctx.save();
-          ctx.globalAlpha *= clamp01((activeWordProgress - wIdx + 0.5) * 2);
-          ctx.translate(cursorX + wordW / 2, y);
-          const s = 0.85 + 0.15 * clamp01(popT);
-          ctx.scale(s, s);
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillStyle = isHighlighted ? theme.primary : theme.textPrimary;
-          ctx.fillText(word, 0, 0);
-          ctx.restore();
-
-          cursorX += wordW + spaceW;
-        });
+      const fontSize = Math.round((isPortrait ? 44 : 52) * scale);
+      ctx.font = `900 ${fontSize}px ${FONT_STACK}`;
+      ctx.fillStyle = theme.primary;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const lines = wrapText(ctx, scene.headline, cardW - 60 * scale, 2);
+      const lineH = fontSize * 1.24;
+      const textCy = cardY + cardH / 2 - 12 * scale;
+      lines.forEach((l, i) => {
+        ctx.fillText(l, cx, textCy - ((lines.length - 1) * lineH) / 2 + i * lineH);
       });
 
-      if (scene.subtitle) {
-        const subSize = Math.round(22 * scale);
-        ctx.font = `500 ${subSize}px ${FONT_STACK}`;
-        ctx.fillStyle = theme.textMuted;
-        ctx.textAlign = "center";
-        ctx.fillText(scene.subtitle, cx, startY + lines.length * lineH + 34 * scale);
+      // Animated dual-color hand-drawn underline sweep
+      const uT = easeOutCubic((sceneElapsed - 0.3) / 0.65);
+      const maxUW = Math.min(cardW * 0.72, Math.max(...lines.map((l) => ctx.measureText(l).width), 200 * scale));
+      const uW = maxUW * uT;
+      const uY = textCy + (lines.length * lineH) / 2 + 12 * scale;
+      if (uW > 4) {
+        ctx.lineCap = "round";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 5 * scale;
+        ctx.beginPath();
+        ctx.moveTo(cx - maxUW / 2, uY);
+        ctx.lineTo(cx - maxUW / 2 + uW, uY - 2 * scale);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#c2510a";
+        ctx.lineWidth = 4 * scale;
+        ctx.beginPath();
+        ctx.moveTo(cx - maxUW / 2 + 6 * scale, uY + 8 * scale);
+        ctx.lineTo(cx - maxUW / 2 + uW, uY + 6 * scale);
+        ctx.stroke();
       }
+      ctx.restore();
       break;
     }
 
@@ -2029,45 +2249,71 @@ export function renderMotionFrame({
     }
 
     case "quote-spotlight": {
-      const cardW = Math.min(contentMaxW, (isPortrait ? 620 : 880) * scale);
-      const cardH = (isPortrait ? 420 : 340) * scale;
-      const ct = easeOutBack(sceneElapsed / 0.55);
+      // Pulsing Question / Focus Circle with 3 Expanding Concentric Radar Rings (00:04-00:06 look!)
+      const ringCy = cy - (isPortrait ? 130 : 85) * scale;
+      const coreR = (isPortrait ? 92 : 76) * scale;
+      const pop = easeOutBack(sceneElapsed / 0.5);
 
       ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(0.92 + 0.08 * clamp01(ct), 0.92 + 0.08 * clamp01(ct));
-
-      drawRoundedRect(ctx, -cardW / 2, -cardH / 2, cardW, cardH, 28 * scale);
-      ctx.fillStyle = theme.surface;
-      ctx.fill();
-      ctx.strokeStyle = theme.surfaceBorder;
-      ctx.lineWidth = 2 * scale;
-      ctx.stroke();
-
-      // Left glowing accent rail
-      drawRoundedRect(ctx, -cardW / 2 + 24 * scale, -cardH / 2 + 36 * scale, 8 * scale, cardH - 72 * scale, 4 * scale);
-      ctx.fillStyle = theme.primary;
-      ctx.fill();
-
-      ctx.font = `900 ${Math.round(78 * scale)}px Georgia, serif`;
-      ctx.fillStyle = theme.primary;
-      ctx.textAlign = "left";
-      ctx.fillText("“", -cardW / 2 + 54 * scale, -cardH / 2 + 82 * scale);
-
-      const qSize = Math.round((isPortrait ? 34 : 38) * scale);
-      ctx.font = `700 ${qSize}px ${FONT_STACK}`;
-      ctx.fillStyle = theme.textPrimary;
-      const qLines = wrapText(ctx, scene.headline, cardW - 110 * scale, 4);
-      qLines.forEach((ql, i) => {
-        ctx.fillText(ql, -cardW / 2 + 58 * scale, -40 * scale + i * (qSize * 1.32));
-      });
-
-      if (scene.subtitle || scene.badge) {
-        ctx.font = `600 ${Math.round(20 * scale)}px ${FONT_STACK}`;
-        ctx.fillStyle = theme.secondary;
-        ctx.fillText(`— ${scene.subtitle || scene.badge}`, -cardW / 2 + 58 * scale, cardH / 2 - 48 * scale);
+      // 3 Expanding Concentric Radar Rings
+      for (let i = 1; i <= 3; i++) {
+        const ringPulse = (globalTime * 0.6 + i * 0.33) % 1;
+        const rr = coreR + i * 44 * scale + ringPulse * 18 * scale;
+        ctx.beginPath();
+        ctx.arc(cx, ringCy, rr, 0, Math.PI * 2);
+        ctx.strokeStyle = theme.primary;
+        ctx.globalAlpha = (1 - i * 0.25) * 0.32;
+        ctx.lineWidth = 3 * scale;
+        ctx.stroke();
       }
 
+      // Main Glowing Blue/Primary Circle
+      ctx.globalAlpha = 1;
+      ctx.translate(cx, ringCy);
+      ctx.scale(Math.max(0.1, pop), Math.max(0.1, pop));
+      ctx.shadowColor = theme.isLight ? "rgba(37, 99, 235, 0.28)" : "rgba(0,0,0,0.45)";
+      ctx.shadowBlur = 32 * scale;
+      ctx.beginPath();
+      ctx.arc(0, 0, coreR, 0, Math.PI * 2);
+      ctx.fillStyle = theme.primary;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Crisp Bold "?" or Emoji inside
+      ctx.font = `900 ${Math.round(coreR * 1.15)}px ${FONT_STACK}`;
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const sym = /\?|কেন|কি|কী|চাও|পারছো/.test(scene.headline) ? "?" : scene.emoji || "?";
+      ctx.fillText(sym, 0, 4 * scale);
+      ctx.restore();
+
+      // Bold Two-Color Headline underneath (last word highlighted in primary color!)
+      const hSize = Math.round((isPortrait ? 48 : 56) * scale);
+      ctx.save();
+      ctx.font = `900 ${hSize}px ${FONT_STACK}`;
+      const words = scene.headline.trim().split(/\s+/).filter(Boolean);
+      const totalW = ctx.measureText(scene.headline).width;
+      const textY = ringCy + coreR + (isPortrait ? 120 : 95) * scale;
+      if (totalW <= contentMaxW && words.length >= 2) {
+        let curX = cx - totalW / 2;
+        const spW = ctx.measureText(" ").width;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        words.forEach((w, wi) => {
+          ctx.fillStyle = wi === words.length - 1 ? theme.primary : theme.textPrimary;
+          ctx.fillText(w, curX, textY);
+          curX += ctx.measureText(w).width + spW;
+        });
+      } else {
+        ctx.fillStyle = theme.textPrimary;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const qLines = wrapText(ctx, scene.headline, contentMaxW, 3);
+        qLines.forEach((ql, i) => {
+          ctx.fillText(ql, cx, textY + i * hSize * 1.24);
+        });
+      }
       ctx.restore();
       break;
     }
@@ -2270,19 +2516,21 @@ export function renderMotionFrame({
       const chunkStart = Math.floor(activeIdx / windowSize) * windowSize;
       const chunk = visibleWords.slice(chunkStart, chunkStart + windowSize);
 
-      const capFontSize = Math.round((isPortrait ? 30 : 28) * scale);
+      const capFontSize = Math.round((isPortrait ? 31 : 29) * scale);
       ctx.save();
       ctx.font = `800 ${capFontSize}px ${FONT_STACK}`;
       const fullLine = chunk.map((w) => w.word).join(" ");
       const totalW = ctx.measureText(fullLine).width;
-      const capY = height - (isPortrait ? 105 : 64) * scale;
+      const capY = height - (isPortrait ? 150 : 72) * scale;
 
-      // Subtle pill backdrop for crisp legibility on any background
-      const padX = 24 * scale;
-      const pillH = capFontSize * 1.75;
-      drawRoundedRect(ctx, cx - totalW / 2 - padX, capY - pillH / 2, totalW + padX * 2, pillH, 16 * scale);
-      ctx.fillStyle = theme.isLight ? "rgba(15, 23, 42, 0.08)" : "rgba(0, 0, 0, 0.48)";
-      ctx.fill();
+      // Subtle pill backdrop ONLY on dark themes; pure ultra-clean typography on light themes!
+      if (!theme.isLight) {
+        const padX = 24 * scale;
+        const pillH = capFontSize * 1.75;
+        drawRoundedRect(ctx, cx - totalW / 2 - padX, capY - pillH / 2, totalW + padX * 2, pillH, 16 * scale);
+        ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+        ctx.fill();
+      }
 
       let curX = cx - totalW / 2;
       ctx.textAlign = "left";
@@ -2290,13 +2538,20 @@ export function renderMotionFrame({
       const spaceW = ctx.measureText(" ").width;
 
       chunk.forEach((w, i) => {
-        const isCurrent = chunkStart + i === activeIdx;
+        const wordGlobalIdx = chunkStart + i;
+        const isCurrent = wordGlobalIdx === activeIdx;
+        const isUpcoming = wordGlobalIdx > activeIdx;
         const ww = ctx.measureText(w.word).width;
-        ctx.fillStyle = isCurrent
-          ? theme.primary
-          : theme.isLight
-            ? "#0f172a"
-            : "#f1f5f9";
+        if (isCurrent) {
+          ctx.fillStyle = theme.primary;
+          ctx.globalAlpha = 1;
+        } else if (isUpcoming) {
+          ctx.fillStyle = theme.isLight ? "#64748b" : "#cbd5e1";
+          ctx.globalAlpha = 0.48;
+        } else {
+          ctx.fillStyle = theme.isLight ? "#0f172a" : "#f8fafc";
+          ctx.globalAlpha = 1;
+        }
         ctx.fillText(w.word, curX, capY + 1);
         curX += ww + spaceW;
       });

@@ -86,33 +86,49 @@ export async function POST(request: Request) {
     }
 
     const cleanAccountId = resolved.accountId;
+    const cleanedScript = cleanEmotionTags(script);
+    const wordCount = cleanedScript.split(/\s+/).filter(Boolean).length;
+    const targetSceneCount = Math.max(6, Math.min(18, Math.round(wordCount / 9)));
 
-    const systemPrompt = `You are an expert Motion Graphics & Visual Storytelling Director.
-Convert the user's video script (which may be in Bengali or English — preserve the exact input language, and REMOVE any bracketed stage directions like [curious], [serious], [pause] from headlines!) into a JSON array of 5 to 10 vivid animated scenes.
+    const systemPrompt = `You are an elite Motion Graphics Director (like After Effects / Remotion explainer studios).
+Carefully analyze the user's ENTIRE script and plan ${targetSceneCount} distinct, tightly-paced visual scenes (each 2.5–5.5 seconds) covering the WHOLE script from start to finish.
 
-Available templates (choose varied visual templates, start with "hero-title" or "studio-reveal" and end with "cta-outro"):
-- "hero-title", "studio-reveal", "kinetic-text", "headline-stack"
-- "stat-counter", "bar-chart", "growth-curve"
-- "feature-cards", "checklist", "checklist-pop", "timeline-steps"
-- "comparison", "quote-spotlight", "paper-cutout", "magazine-cover"
-- "orbit-effect", "chat-takeover", "phone-mockup", "liquid-glass"
-- "snap-zoom", "zoom-portal", "dolly-zoom", "frame-escape", "frame-break", "digital-zoom"
-- "cta-outro"
+CRITICAL VISUAL RULES:
+1. NEVER put the full spoken sentence in "headline"! The bottom captions already show every spoken word. Every "headline" MUST be a SHORT, PUNCHY 1–4 word visual keyword phrase in the SAME language as the script (preserve Bengali/English mix naturally). Remove any [curious]/[serious]/[pause] tags.
+2. NEVER use the same template twice in a row! Match EVERY template to the exact meaning of what is spoken:
+   - Opening hook / bold intro -> "hero-title" (block wipe reveal; set headline + short subtitle)
+   - Question to viewer ("চাও?", "পারছো না?", "কেন?") -> "quote-spotlight" (big pulsing ? radar rings; headline = short question)
+   - 2-4 items / list / steps ("Character, Voice, Caption" or "Script, Voice, Scene, Render") -> "checklist-pop" or "checklist" (elevated card with sequential popping items array!)
+   - Number / stat / count ("95%", "10x", "৩টি", "২") -> "stat-counter" (animated circular ring + big statValue + short headline)
+   - Asking AI / ChatGPT / Claude / Gemini -> "chat-takeover" (AI chat window! set badge="Claude" or "ChatGPT", items=["user prompt (3-6 words)", "short AI reply (1-3 words)"])
+   - Feature / Tool / File / Preset highlight -> "studio-reveal" (glossy shining button or spotlight card; short 1-3 word headline)
+   - Voice / Audio / Mic / Podcast / Sound -> "orbit-effect" (glowing mic + animated audio waveform bars!)
+   - 2-word or 2-part concept ("Remotion Template", "Before / After") -> "headline-stack" (two stacked outlined cards; set leftTitle + rightTitle or 2-word headline)
+   - Key technique / word-by-word / underline emphasis -> "kinetic-text" (framed card with animated dual-color hand-drawn underline)
+   - Style / 3D / System / Architecture -> "liquid-glass" (floating 3D isometric cubes above bold headline!)
+   - 3 audiences / 3 benefits ("Faceless Channel", "Motivational Page", "নতুন Creator") -> "feature-cards" (3 side-by-side numbered 01/02/03 cards popping in sequentially; items = 3 short labels)
+   - Creator / Profile / Identity / Consistent Brand -> "paper-cutout" (verified creator profile pill with avatar & blue checkmark!)
+   - Call to Action / DM / Follow / Instagram / Link -> "phone-mockup" (smartphone DM frame with top header & popping message) or "cta-outro"
+3. Give every scene a fitting "emoji" (1 emoji) and "character" ("none" for clean minimalist cards, or "creator"/"bot"/"rocket"/"brain"/"trophy").
 
-For EVERY scene include:
-- "emoji": a single expressive emoji matching the scene (e.g. "🚀", "🤖", "🔥", "💡", "🎬", "📈", "💰", "⚡", "🧠", "🎯", "🎉")
-- "character": one of "bot", "creator", "rocket", "brain", "trophy", or "none"
-- "headline": punchy 2-6 word title (NO [tags])
-- "subtitle": short supporting line
+Return ONLY valid raw JSON (no markdown fences, no extra text):
+{
+  "scenes": [
+    {
+      "template": "hero-title",
+      "duration": 3.8,
+      "badge": "HOOK",
+      "headline": "অ্যানিমেটেড ভিডিও",
+      "subtitle": "মোটিভেশনাল স্টাইল",
+      "emoji": "🎬",
+      "character": "none"
+    }
+  ]
+}`;
 
-Return ONLY valid raw JSON (no markdown fences, no commentary):
-{ "scenes": [ { "template": "hero-title", "duration": 4, "badge": "HOOK", "emoji": "🚀", "character": "creator", "headline": "...", "subtitle": "..." } ] }`;
-
-    const userContent = `Script:\n${cleanEmotionTags(script)}\n${
-      audioDuration
-        ? `Target total video duration: ~${Math.round(audioDuration)} seconds.`
-        : ""
-    }`;
+    const userContent = `Full Script (${wordCount} words, target ~${targetSceneCount} scenes${
+      audioDuration ? `, total audio duration: ${Math.round(audioDuration)}s` : ""
+    }):\n${cleanedScript}`;
 
     const models = [
       "@cf/meta/llama-3.1-8b-instruct",
@@ -121,7 +137,10 @@ Return ONLY valid raw JSON (no markdown fences, no commentary):
 
     let cfJson: {
       success?: boolean;
-      result?: { response?: unknown; usage?: { prompt_tokens?: number; completion_tokens?: number } };
+      result?: {
+        response?: unknown;
+        usage?: { prompt_tokens?: number; completion_tokens?: number };
+      };
       errors?: { message?: string }[];
     } | null = null;
     let lastStatus = 500;
@@ -141,7 +160,7 @@ Return ONLY valid raw JSON (no markdown fences, no commentary):
             { role: "system", content: systemPrompt },
             { role: "user", content: userContent },
           ],
-          max_tokens: 2000,
+          max_tokens: 2800,
           temperature: 0.45,
         }),
       });
@@ -166,14 +185,12 @@ Return ONLY valid raw JSON (no markdown fences, no commentary):
         ? cfJson.result.response
         : JSON.stringify(cfJson?.result?.response || "");
 
-    // Compute realistic Cloudflare Workers AI neuron usage from token counts
     const usage = cfJson?.result?.usage;
     const estPromptTokens =
       usage?.prompt_tokens || Math.ceil((systemPrompt.length + userContent.length) / 4);
     const estCompletionTokens = usage?.completion_tokens || Math.ceil(rawText.length / 4);
-    // Llama 3.1 8B Workers AI pricing: ~25.6 neurons / 1k input tokens, ~75.1 neurons / 1k output tokens
     const neuronsUsed = Math.max(
-      95,
+      110,
       Math.round((estPromptTokens / 1000) * 26 + (estCompletionTokens / 1000) * 76)
     );
 
@@ -197,33 +214,33 @@ Return ONLY valid raw JSON (no markdown fences, no commentary):
       const tpl: SceneTemplateType =
         s.template && VALID_TEMPLATES.has(s.template) ? s.template : "kinetic-text";
       const char: VisualCharacterType =
-        s.character && VALID_CHARACTERS.has(s.character) ? s.character : "bot";
+        s.character && VALID_CHARACTERS.has(s.character) ? s.character : "none";
       return {
         id: `cf-scene-${Date.now()}-${idx}`,
         template: tpl,
         emoji: typeof s.emoji === "string" && s.emoji.trim() ? s.emoji.trim().slice(0, 4) : "✨",
         character: char,
         duration:
-          typeof s.duration === "number" && s.duration >= 1.5 && s.duration <= 20
+          typeof s.duration === "number" && s.duration >= 1.5 && s.duration <= 15
             ? Math.round(s.duration * 10) / 10
-            : 4.5,
+            : 3.8,
         badge: s.badge ? cleanEmotionTags(String(s.badge)) : `SCENE 0${idx + 1}`,
         headline: cleanEmotionTags(String(s.headline || "অ্যানিমেটেড সিন")),
         subtitle: s.subtitle ? cleanEmotionTags(String(s.subtitle)) : undefined,
-        statValue: s.statValue,
-        statLabel: s.statLabel,
+        statValue: s.statValue ? String(s.statValue) : undefined,
+        statLabel: s.statLabel ? cleanEmotionTags(String(s.statLabel)) : undefined,
         items: Array.isArray(s.items)
           ? s.items.slice(0, 4).map((x) => cleanEmotionTags(String(x)))
           : undefined,
-        leftTitle: s.leftTitle,
-        rightTitle: s.rightTitle,
+        leftTitle: s.leftTitle ? cleanEmotionTags(String(s.leftTitle)) : undefined,
+        rightTitle: s.rightTitle ? cleanEmotionTags(String(s.rightTitle)) : undefined,
         chartData: Array.isArray(s.chartData)
           ? s.chartData.slice(0, 4).map((d) => ({
               label: String(d.label || "Item"),
               value: Math.max(5, Math.min(100, Number(d.value) || 50)),
             }))
           : undefined,
-        ctaText: s.ctaText,
+        ctaText: s.ctaText ? cleanEmotionTags(String(s.ctaText)) : undefined,
         showMainAnimation: true,
       };
     });
@@ -234,7 +251,7 @@ Return ONLY valid raw JSON (no markdown fences, no commentary):
         const ratio = audioDuration / sum;
         scenes = scenes.map((s) => ({
           ...s,
-          duration: Math.max(1.5, Math.round(s.duration * ratio * 10) / 10),
+          duration: Math.max(1.8, Math.round(s.duration * ratio * 10) / 10),
         }));
       }
     }
