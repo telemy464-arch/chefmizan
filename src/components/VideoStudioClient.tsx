@@ -77,7 +77,7 @@ import {
 const CF_TOKEN_STORAGE_KEY = "motion_studio_cf_api_token";
 const CF_NEURONS_USED_KEY = "motion_studio_cf_neurons_v1";
 const CF_ONE_CLICK_TOKEN_URL =
-  "https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22ai%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22ai%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22account_settings%22%2C%22type%22%3A%22read%22%7D%5D&accountId=%2A&name=Chef%20Mizan%20Pro%20AI";
+  "https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22a92d2450e05d4e7bb7d0a64968f83d11%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22account_settings%22%2C%22type%22%3A%22read%22%7D%5D&accountId=%2A&name=Chef%20Mizan%20Pro%20AI";
 
 const STEPS = [
   { id: 1, bnNum: "১", label: "ভয়েস" },
