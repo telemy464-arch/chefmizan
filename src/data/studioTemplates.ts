@@ -12,6 +12,8 @@ export type SceneTemplateType =
 
 export type AspectRatio = "16:9" | "9:16" | "1:1";
 
+export type AnimationPace = "standard" | "energetic" | "caption-focus";
+
 export interface StudioScene {
   id: string;
   template: SceneTemplateType;
@@ -31,6 +33,8 @@ export interface StudioScene {
 export interface StudioTheme {
   id: string;
   name: string;
+  englishName: string;
+  description: string;
   bgStart: string;
   bgEnd: string;
   surface: string;
@@ -41,87 +45,178 @@ export interface StudioTheme {
   textMuted: string;
   gridColor: string;
   isLight?: boolean;
+  previewStat?: string;
+  previewTitle: string;
+  previewSubtitle: string;
+  previewPill: string;
+  visualStyle:
+    | "bold-kinetic"
+    | "cinematic-3d"
+    | "clean-explainer"
+    | "pro-emerald"
+    | "tech-launch"
+    | "victory-bd"
+    | "warm-paper"
+    | "classic-motion";
 }
 
 export const STUDIO_THEMES: StudioTheme[] = [
   {
-    id: "crimson-studio",
-    name: "Crimson Studio",
-    bgStart: "#070b14",
-    bgEnd: "#170c1c",
-    surface: "rgba(15, 23, 42, 0.85)",
-    surfaceBorder: "rgba(244, 63, 94, 0.35)",
-    primary: "#f43f5e",
+    id: "bold-kinetic",
+    name: "বোল্ড কাইনেটিক",
+    englishName: "Bold Kinetic",
+    description: "বোল্ড টাইপোগ্রাফি, দ্রুত গ্রিড কার্ড, প্রতি সিনে চমৎকার নতুন অ্যানিমেশন, বড় সংখ্যা",
+    bgStart: "#142157",
+    bgEnd: "#3148a3",
+    surface: "rgba(15, 23, 66, 0.72)",
+    surfaceBorder: "rgba(250, 204, 21, 0.45)",
+    primary: "#facc15",
+    secondary: "#60a5fa",
+    textPrimary: "#ffffff",
+    textMuted: "#cbd5e1",
+    gridColor: "rgba(255, 255, 255, 0.06)",
+    previewStat: "৯৫%",
+    previewTitle: "মানুষ উঠেই ফোন ধরে",
+    previewSubtitle: "হাই-রিটেনশন কাইনেটিক স্টাইল",
+    previewPill: "বোল্ড স্টাইল",
+    visualStyle: "bold-kinetic",
+  },
+  {
+    id: "cinematic-3d",
+    name: "সিনেমাটিক থ্রিডি",
+    englishName: "Cinematic 3D",
+    description: "গাঢ় নীল সিনেমার লুক, থ্রিডিতে দাঁড়িয়ে ওঠা সিন, মাঝখানে গ্লোব ও হাইলাইট ব্যাজ",
+    bgStart: "#121024",
+    bgEnd: "#251f47",
+    surface: "rgba(24, 20, 52, 0.84)",
+    surfaceBorder: "rgba(129, 140, 248, 0.45)",
+    primary: "#818cf8",
     secondary: "#38bdf8",
     textPrimary: "#f8fafc",
-    textMuted: "#94a3b8",
-    gridColor: "rgba(255, 255, 255, 0.04)",
+    textMuted: "#a5b4fc",
+    gridColor: "rgba(129, 140, 248, 0.08)",
+    previewStat: "3D",
+    previewTitle: "গ্লোবাল ম্যাপ ও থ্রিডি সিন",
+    previewSubtitle: "ডকুমেন্টারি ও জিওপলিটিক্স লুক",
+    previewPill: "সিনেমাটিক",
+    visualStyle: "cinematic-3d",
   },
   {
-    id: "midnight-saas",
-    name: "Midnight SaaS",
-    bgStart: "#050816",
-    bgEnd: "#0f172a",
-    surface: "rgba(17, 24, 39, 0.85)",
-    surfaceBorder: "rgba(56, 189, 248, 0.35)",
-    primary: "#38bdf8",
-    secondary: "#34d399",
-    textPrimary: "#f8fafc",
-    textMuted: "#94a3b8",
-    gridColor: "rgba(56, 189, 248, 0.05)",
-  },
-  {
-    id: "victory-bd",
-    name: "লাল-সবুজ (Victory)",
-    bgStart: "#031a12",
-    bgEnd: "#072e20",
-    surface: "rgba(6, 44, 31, 0.86)",
-    surfaceBorder: "rgba(239, 68, 68, 0.45)",
-    primary: "#ef4444",
-    secondary: "#10b981",
-    textPrimary: "#f8fafc",
-    textMuted: "#a7f3d0",
-    gridColor: "rgba(16, 185, 129, 0.07)",
-  },
-  {
-    id: "emerald-fintech",
-    name: "Emerald Fintech",
-    bgStart: "#04120e",
-    bgEnd: "#0b241d",
-    surface: "rgba(10, 31, 25, 0.88)",
-    surfaceBorder: "rgba(16, 185, 129, 0.38)",
-    primary: "#10b981",
-    secondary: "#fbbf24",
-    textPrimary: "#ecfdf5",
-    textMuted: "#9ca3af",
-    gridColor: "rgba(16, 185, 129, 0.06)",
-  },
-  {
-    id: "cyber-amber",
-    name: "Gold & Obsidian",
-    bgStart: "#0a0a0c",
-    bgEnd: "#1c1509",
-    surface: "rgba(24, 24, 27, 0.88)",
-    surfaceBorder: "rgba(245, 158, 11, 0.4)",
-    primary: "#f59e0b",
-    secondary: "#fb7185",
-    textPrimary: "#fefce8",
-    textMuted: "#a1a1aa",
-    gridColor: "rgba(245, 158, 11, 0.05)",
-  },
-  {
-    id: "clean-light",
-    name: "Clean Light SaaS",
-    bgStart: "#f8fafc",
-    bgEnd: "#e2e8f0",
-    surface: "rgba(255, 255, 255, 0.92)",
-    surfaceBorder: "rgba(15, 23, 42, 0.12)",
-    primary: "#e11d48",
-    secondary: "#0284c7",
+    id: "clean-explainer",
+    name: "ক্লিন এক্সপ্লেইনার",
+    englishName: "Clean Explainer",
+    description: "সাদা পেজ, উপরে হেডিং, মাঝে স্মার্ট কার্ড/মডেল উঠবে, নিচে স্পষ্ট বাংলা সাবটাইটেল",
+    bgStart: "#ffffff",
+    bgEnd: "#f1f5f9",
+    surface: "rgba(255, 255, 255, 0.96)",
+    surfaceBorder: "rgba(15, 23, 42, 0.14)",
+    primary: "#2563eb",
+    secondary: "#0f172a",
     textPrimary: "#0f172a",
     textMuted: "#475569",
     gridColor: "rgba(15, 23, 42, 0.05)",
     isLight: true,
+    previewTitle: "তুমি চ্যাটজিপিটিকে বলো",
+    previewSubtitle: "SaaS ও টিউটোরিয়াল এক্সপ্লেইনার",
+    previewPill: "ক্লিন হোয়াইট",
+    visualStyle: "clean-explainer",
+  },
+  {
+    id: "pro-emerald",
+    name: "শেফ মিজান প্রো",
+    englishName: "Chef Mizan Pro",
+    description: "আমাদের নিজস্ব প্রিমিয়াম লুক: রাতের সবুজে লাইম-ইয়েলো আলো, গ্লাস কার্ড ও স্মার্ট মোশন",
+    bgStart: "#05140f",
+    bgEnd: "#0d2b20",
+    surface: "rgba(10, 34, 26, 0.88)",
+    surfaceBorder: "rgba(212, 232, 42, 0.42)",
+    primary: "#d4e82a",
+    secondary: "#34d399",
+    textPrimary: "#f8fafc",
+    textMuted: "#94b8aa",
+    gridColor: "rgba(212, 232, 42, 0.06)",
+    previewTitle: "স্ক্রিপ্ট দাও। অ্যানিমেটেড ভিডিও নাও।",
+    previewSubtitle: "প্রিমিয়াম স্টুডিও সিগনেচার থিম",
+    previewPill: "ফ্রি প্রো",
+    visualStyle: "pro-emerald",
+  },
+  {
+    id: "tech-launch",
+    name: "টেক লঞ্চ",
+    englishName: "Tech Launch",
+    description: "টুল আর প্রোডাক্ট লঞ্চের লুক: প্রতিটি সিনে নতুন রঙ, জ্বলজ্বলে সার্চ বার ও স্মার্ট কার্ড",
+    bgStart: "#1a0b12",
+    bgEnd: "#4c1d2e",
+    surface: "rgba(38, 14, 24, 0.84)",
+    surfaceBorder: "rgba(251, 113, 133, 0.45)",
+    primary: "#fb7185",
+    secondary: "#fbbf24",
+    textPrimary: "#fff1f2",
+    textMuted: "#fda4af",
+    gridColor: "rgba(251, 113, 133, 0.07)",
+    previewTitle: "শুধু একটি লাইন লেখো...",
+    previewSubtitle: "অ্যাপ ও AI টুল প্রোমোশন লুক",
+    previewPill: "টেক প্রোমো",
+    visualStyle: "tech-launch",
+  },
+  {
+    id: "victory-bd",
+    name: "বিজয় দিবস",
+    englishName: "Victory BD",
+    description: "লাল-সবুজের বিজয় দিবস স্পেশাল: উড়ন্ত পতাকা, গর্বিত লাল সূর্য ও ঐতিহাসিক টাইমলাইন",
+    bgStart: "#021f14",
+    bgEnd: "#063b26",
+    surface: "rgba(4, 43, 28, 0.86)",
+    surfaceBorder: "rgba(239, 68, 68, 0.5)",
+    primary: "#ef4444",
+    secondary: "#10b981",
+    textPrimary: "#ffffff",
+    textMuted: "#a7f3d0",
+    gridColor: "rgba(16, 185, 129, 0.07)",
+    previewTitle: "বিজয়ের ৫৫ বছর",
+    previewSubtitle: "১৬ ডিসেম্বর ১৯৭১ • লাল-সবুজ থিম",
+    previewPill: "বিজয় স্পেশাল",
+    visualStyle: "victory-bd",
+  },
+  {
+    id: "warm-paper",
+    name: "ওয়ার্ম পেপার",
+    englishName: "Warm Paper",
+    description: "ক্রিম কাগজের উষ্ণ রঙ, গল্প বলার স্টাইল, হাতে আঁকা আইকন আর ধীরে সরে যাওয়া ফ্রেম",
+    bgStart: "#f5efe6",
+    bgEnd: "#e8dcc8",
+    surface: "rgba(255, 252, 245, 0.94)",
+    surfaceBorder: "rgba(120, 88, 52, 0.22)",
+    primary: "#c2410c",
+    secondary: "#15803d",
+    textPrimary: "#1c1917",
+    textMuted: "#57534e",
+    gridColor: "rgba(120, 88, 52, 0.06)",
+    isLight: true,
+    previewTitle: "রোজ ১% ভালো হও",
+    previewSubtitle: "ছোট্ট একটা টিপস • স্টোরিটেলিং",
+    previewPill: "পেপার লুক",
+    visualStyle: "warm-paper",
+  },
+  {
+    id: "classic-motion",
+    name: "ক্লাসিক মোশন",
+    englishName: "Classic Motion",
+    description: "গাঢ় ঝলমলে নীল গ্র্যাডিয়েন্ট, পুরো স্ক্রিন জুড়ে বড় আইকন ও স্পষ্ট কাইনেটিক টাইটেল",
+    bgStart: "#0b2569",
+    bgEnd: "#1d4ed8",
+    surface: "rgba(15, 36, 98, 0.78)",
+    surfaceBorder: "rgba(147, 197, 253, 0.42)",
+    primary: "#38bdf8",
+    secondary: "#fde047",
+    textPrimary: "#ffffff",
+    textMuted: "#bfdbfe",
+    gridColor: "rgba(147, 197, 253, 0.08)",
+    previewStat: "৬",
+    previewTitle: "টা অভ্যাস যা ঘুম ভালো করে",
+    previewSubtitle: "ভাইরাল লিস্ট ও টিপস স্টাইল",
+    previewPill: "ক্লাসিক ব্লু",
+    visualStyle: "classic-motion",
   },
 ];
 
@@ -145,22 +240,22 @@ export const TEMPLATE_CATALOG: TemplateMeta[] = [
 ];
 
 export const ASPECT_DIMENSIONS: Record<AspectRatio, { width: number; height: number; label: string }> = {
-  "16:9": { width: 1280, height: 720, label: "16:9 YouTube HD" },
-  "9:16": { width: 720, height: 1280, label: "9:16 Reels / Shorts" },
-  "1:1": { width: 1080, height: 1080, label: "1:1 Square Feed" },
+  "9:16": { width: 720, height: 1280, label: "Reels, Shorts (৯:১৬)" },
+  "16:9": { width: 1280, height: 720, label: "YouTube (১৬:৯)" },
+  "1:1": { width: 1080, height: 1080, label: "ফেসবুক ফিড (১:১)" },
 };
 
 export const SAMPLE_SCRIPTS = {
   bn: `মাত্র ১ মিনিটে বানান প্রফেশনাল মোশন গ্রাফিক্স ভিডিও!
 আগে একটি এক্সপ্লেইনার ভিডিও বানাতে ঘণ্টার পর ঘণ্টা এডিটিং করতে হতো।
 এখন শুধু আপনার স্ক্রিপ্ট আর ভয়েস দিন — AI নিজেই বানাবে সব অ্যানিমেটেড সিন।
-১০০% ফ্রি, কোনো ওয়াটারমার্ক নেই, আর সরাসরি ব্রাউজার থেকেই HD ভিডিও ডাউনলোড!
-কী কী থাকছে? ১০টি প্রিমিয়াম টেমপ্লেট, বাংলা ও ইংরেজি ফন্ট সাপোর্ট, এবং লাইভ টাইমলাইন সিঙ্ক।
-আজই ট্রাই করুন Chef Mizan AI Video Studio — আর কন্টেন্ট বানান ১০ গুণ দ্রুত!`,
+৯৫% সময় বাঁচবে, কোনো ওয়াটারমার্ক নেই, আর সরাসরি ব্রাউজার থেকেই HD ভিডিও ডাউনলোড!
+কী কী থাকছে? ৮টি প্রিমিয়াম ভিজ্যুয়াল স্টাইল, ১০টি অ্যানিমেশন টেমপ্লেট, এবং লাইভ টাইমলাইন সিঙ্ক।
+আজই ট্রাই করুন Chef Mizan Video Studio — আর কন্টেন্ট বানান ১০ গুণ দ্রুত!`,
   en: `Turn Any Script Into Studio-Grade Motion Graphics in Seconds!
 Traditional video editing takes 5+ hours of keyframing and expensive software.
-With AI Video Studio, just paste your script and upload your voiceover.
-Choose from 10 animated SaaS templates: Stat Counters, Bar Charts, Checklists, and Kinetic Text.
+With Chef Mizan Video Studio, just paste your script and upload or record your voiceover.
+Choose from 8 visual styles and 10 animated SaaS templates: Stat Counters, Bar Charts, and Kinetic Text.
 Sync every scene on the live timeline and export HD video directly from your browser — 100% Free!
 Start creating high-retention YouTube Shorts and explainers today at chefmizan.cyou!`,
 };
@@ -170,9 +265,9 @@ export const DEFAULT_INITIAL_SCENES: StudioScene[] = [
     id: "scene-init-1",
     template: "hero-title",
     duration: 4.5,
-    badge: "AI MOTION STUDIO • 100% FREE",
-    headline: "স্ক্রিপ্ট থেকে প্রফেশনাল মোশন গ্রাফিক্স ভিডিও",
-    subtitle: "শুধু লেখা আর ভয়েস দিন — ব্রাউজারেই তৈরি হবে অ্যানিমেটেড এক্সপ্লেইনার!",
+    badge: "CHEF MIZAN STUDIO • 100% FREE",
+    headline: "স্ক্রিপ্ট দাও। অ্যানিমেটেড ভিডিও নাও।",
+    subtitle: "শুধু লেখা আর ভয়েস দিন — ব্রাউজারেই তৈরি হবে প্রফেশনাল মোশন গ্রাফিক্স!",
   },
   {
     id: "scene-init-2",
@@ -180,26 +275,26 @@ export const DEFAULT_INITIAL_SCENES: StudioScene[] = [
     duration: 4.0,
     badge: "SPEED BOOST",
     headline: "কন্টেন্ট তৈরি হবে ১০ গুণ দ্রুত",
-    statValue: "10x",
-    statLabel: "দ্রুত ভিডিও প্রোডাকশন • কোনো এডিটিং অভিজ্ঞতা ছাড়াই",
+    statValue: "95%",
+    statLabel: "সময় সাশ্রয় • কোনো এডিটিং অভিজ্ঞতা ছাড়াই",
   },
   {
     id: "scene-init-3",
     template: "feature-cards",
     duration: 5.0,
     badge: "PREMIUM TEMPLATES",
-    headline: "এক স্টুডিওতেই সব স্মার্ট ফিচার",
+    headline: "এক স্টুডিওতেই সব প্রফেশনাল ফিচার",
     items: [
-      "১০+ অ্যানিমেটেড SaaS টেমপ্লেট",
+      "৮টি প্রিমিয়াম ভিজ্যুয়াল স্টাইল ও ১০টি সিন লেআউট",
       "Cloudflare ফ্রি AI সিন জেনারেটর",
-      "সরাসরি ব্রাউজার থেকে ভিডিও ডাউনলোড",
+      "সরাসরি ব্রাউজার থেকে ফ্রি HD ডাউনলোড",
     ],
   },
   {
     id: "scene-init-4",
     template: "cta-outro",
     duration: 4.0,
-    badge: "START NOW",
+    badge: "START FREE TODAY",
     headline: "আজই আপনার প্রথম ভিডিও বানান!",
     subtitle: "Chef Mizan • AI Video SaaS Studio",
     ctaText: "chefmizan.cyou",
@@ -212,7 +307,8 @@ export const DEFAULT_INITIAL_SCENES: StudioScene[] = [
  */
 export function autoGenerateScenesFromScript(
   script: string,
-  totalAudioDuration?: number
+  totalAudioDuration?: number,
+  pace: AnimationPace = "standard"
 ): StudioScene[] {
   const rawLines = script
     .split(/\n+/)
@@ -221,7 +317,7 @@ export function autoGenerateScenesFromScript(
 
   const chunks: string[] = [];
   for (const line of rawLines) {
-    if (line.length > 140) {
+    if (line.length > 130) {
       const sentences = line.split(/(?<=[.!?।])\s+/).filter(Boolean);
       chunks.push(...sentences);
     } else {
@@ -231,24 +327,39 @@ export function autoGenerateScenesFromScript(
 
   if (chunks.length === 0) return DEFAULT_INITIAL_SCENES;
 
-  const middleTemplates: SceneTemplateType[] = [
-    "kinetic-text",
-    "stat-counter",
-    "feature-cards",
-    "comparison",
-    "bar-chart",
-    "checklist",
-    "timeline-steps",
-    "quote-spotlight",
-  ];
+  const middleTemplates: SceneTemplateType[] =
+    pace === "caption-focus"
+      ? ["kinetic-text", "quote-spotlight", "kinetic-text", "stat-counter"]
+      : pace === "energetic"
+        ? [
+            "kinetic-text",
+            "stat-counter",
+            "feature-cards",
+            "bar-chart",
+            "comparison",
+            "checklist",
+            "timeline-steps",
+          ]
+        : [
+            "kinetic-text",
+            "stat-counter",
+            "feature-cards",
+            "comparison",
+            "bar-chart",
+            "checklist",
+            "timeline-steps",
+            "quote-spotlight",
+          ];
+
+  const paceMultiplier = pace === "energetic" ? 0.85 : pace === "caption-focus" ? 1.05 : 1.0;
 
   const scenes: StudioScene[] = chunks.map((text, idx) => {
     const id = `scene-${Date.now()}-${idx}`;
     const isFirst = idx === 0;
     const isLast = idx === chunks.length - 1 && chunks.length > 1;
 
-    // Detect numbers for stat-counter
-    const numMatch = text.match(/(\d+(?:\.\d+)?\s*(?:%|x|X|K|M|B|\+|গুণ|লাখ|কোটি|মিনিট)?)/);
+    // Detect English or Bengali digits for stat-counter
+    const numMatch = text.match(/([\d০-৯]+(?:\.[\d০-৯]+)?\s*(?:%|x|X|K|M|B|\+|গুণ|লাখ|কোটি|মিনিট|বছর)?)/);
 
     let template: SceneTemplateType = "kinetic-text";
     if (isFirst) {
@@ -261,9 +372,11 @@ export function autoGenerateScenesFromScript(
       template = middleTemplates[(idx - 1) % middleTemplates.length];
     }
 
-    const baseDuration = Math.max(3.2, Math.min(7.5, Math.round((text.split(/\s+/).length / 2.6 + 1.8) * 10) / 10));
+    const baseDuration = Math.max(
+      2.6,
+      Math.min(7.5, Math.round((text.split(/\s+/).length / 2.6 + 1.8) * paceMultiplier * 10) / 10)
+    );
 
-    // Split text into headline & subtitle if comma/dash/colon exists
     const splitParts = text.split(/[—–:|]/).map((s) => s.trim()).filter(Boolean);
     const headline = splitParts[0] || text;
     const subtitle = splitParts.slice(1).join(" • ") || undefined;
@@ -326,9 +439,9 @@ export function autoGenerateScenesFromScript(
         duration: baseDuration,
         badge: "BEFORE VS AFTER",
         headline,
-        leftTitle: "Traditional Way",
-        rightTitle: "With AI Studio",
-        items: [subtitle || "Hours of manual editing", "Instant 1-click motion graphics"],
+        leftTitle: "আগে (Traditional)",
+        rightTitle: "এখন (AI Studio)",
+        items: [subtitle || "ঘণ্টার পর ঘণ্টা ম্যানুয়াল এডিটিং", "১ ক্লিকেই প্রফেশনাল মোশন গ্রাফিক্স"],
       };
     }
 
@@ -354,14 +467,13 @@ export function autoGenerateScenesFromScript(
     };
   });
 
-  // If user uploaded voiceover audio, proportionally scale scene durations to match audio length!
   if (totalAudioDuration && totalAudioDuration > 2) {
     const currentTotal = scenes.reduce((acc, s) => acc + s.duration, 0);
     if (currentTotal > 0) {
       const ratio = totalAudioDuration / currentTotal;
       return scenes.map((s) => ({
         ...s,
-        duration: Math.max(1.5, Math.round(s.duration * ratio * 10) / 10),
+        duration: Math.max(1.4, Math.round(s.duration * ratio * 10) / 10),
       }));
     }
   }

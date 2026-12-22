@@ -112,36 +112,103 @@ function drawAmbientBackground(
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
 
-  // Subtle architectural grid
+  // Subtle architectural grid or dot matrix
   const step = Math.round(Math.min(w, h) / 14);
-  ctx.strokeStyle = theme.gridColor;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  for (let x = 0; x <= w; x += step) {
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, h);
+  if (theme.visualStyle === "clean-explainer" || theme.visualStyle === "warm-paper") {
+    ctx.fillStyle = theme.gridColor;
+    for (let x = step; x < w; x += step) {
+      for (let y = step; y < h; y += step) {
+        ctx.beginPath();
+        ctx.arc(x, y, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  } else {
+    ctx.strokeStyle = theme.gridColor;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = 0; x <= w; x += step) {
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+    }
+    for (let y = 0; y <= h; y += step) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+    }
+    ctx.stroke();
   }
-  for (let y = 0; y <= h; y += step) {
-    ctx.moveTo(0, y);
-    ctx.lineTo(w, y);
-  }
-  ctx.stroke();
 
-  // Drifting ambient glows
+  // Style-specific signature motion art
+  if (theme.visualStyle === "cinematic-3d") {
+    // Rotating 3D dotted orbital rings in background
+    const cx = w / 2;
+    const cy = h / 2;
+    const radius = Math.min(w, h) * 0.34;
+    ctx.save();
+    ctx.strokeStyle = "rgba(129, 140, 248, 0.16)";
+    ctx.lineWidth = 1.5;
+    for (let r = 0; r < 3; r++) {
+      ctx.beginPath();
+      ctx.ellipse(
+        cx,
+        cy,
+        radius * (0.75 + r * 0.16),
+        radius * (0.28 + r * 0.1),
+        globalTime * 0.15 + r * 0.9,
+        0,
+        Math.PI * 2
+      );
+      ctx.stroke();
+    }
+    ctx.restore();
+  } else if (theme.visualStyle === "victory-bd") {
+    // Subtle pulsing crimson rising sun behind content
+    const sunR = Math.min(w, h) * (0.22 + 0.015 * Math.sin(globalTime * 1.4));
+    const sunG = ctx.createRadialGradient(w / 2, h * 0.42, 0, w / 2, h * 0.42, sunR * 1.6);
+    sunG.addColorStop(0, "rgba(239, 68, 68, 0.28)");
+    sunG.addColorStop(0.55, "rgba(239, 68, 68, 0.12)");
+    sunG.addColorStop(1, "rgba(239, 68, 68, 0)");
+    ctx.fillStyle = sunG;
+    ctx.fillRect(0, 0, w, h);
+  } else if (theme.visualStyle === "warm-paper") {
+    // Editorial inset frame border
+    ctx.save();
+    ctx.strokeStyle = "rgba(120, 88, 52, 0.18)";
+    ctx.lineWidth = 2;
+    drawRoundedRect(ctx, 24, 24, w - 48, h - 48, 22);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Drifting ambient glows using theme palette
   const orb1X = w * (0.2 + 0.08 * Math.sin(globalTime * 0.6));
   const orb1Y = h * (0.22 + 0.07 * Math.cos(globalTime * 0.5));
-  const r1 = Math.max(w, h) * 0.42;
+  const r1 = Math.max(w, h) * 0.44;
   const g1 = ctx.createRadialGradient(orb1X, orb1Y, 0, orb1X, orb1Y, r1);
-  g1.addColorStop(0, theme.isLight ? "rgba(225,29,72,0.12)" : "rgba(244,63,94,0.18)");
+  g1.addColorStop(
+    0,
+    theme.visualStyle === "pro-emerald"
+      ? "rgba(212,232,42,0.13)"
+      : theme.isLight
+        ? "rgba(37,99,235,0.08)"
+        : "rgba(244,63,94,0.16)"
+  );
   g1.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = g1;
   ctx.fillRect(0, 0, w, h);
 
   const orb2X = w * (0.8 + 0.08 * Math.cos(globalTime * 0.55));
   const orb2Y = h * (0.78 + 0.06 * Math.sin(globalTime * 0.7));
-  const r2 = Math.max(w, h) * 0.45;
+  const r2 = Math.max(w, h) * 0.46;
   const g2 = ctx.createRadialGradient(orb2X, orb2Y, 0, orb2X, orb2Y, r2);
-  g2.addColorStop(0, theme.isLight ? "rgba(2,132,199,0.12)" : "rgba(56,189,248,0.16)");
+  g2.addColorStop(
+    0,
+    theme.visualStyle === "pro-emerald"
+      ? "rgba(16,185,129,0.15)"
+      : theme.isLight
+        ? "rgba(14,165,233,0.07)"
+        : "rgba(56,189,248,0.15)"
+  );
   g2.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = g2;
   ctx.fillRect(0, 0, w, h);

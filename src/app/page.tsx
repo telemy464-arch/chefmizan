@@ -267,6 +267,17 @@ export default function HomePage() {
 
   const currentLangObj = LANGUAGES.find(l => l.code === currentLang) || LANGUAGES[0];
 
+  if (selectedCategory === "Video SaaS Agent") {
+    return (
+      <VideoStudioClient
+        onNavigateTab={(tab) => {
+          setSelectedCategory(tab);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#0b1120] text-slate-100 font-sans selection:bg-rose-600 selection:text-white">
       
@@ -382,12 +393,10 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* Main Content Area: Tools (Default), Video SaaS Agent, or News */}
+      {/* Main Content Area: Tools (Default) or News */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {selectedCategory === "Tools" ? (
           <ToolsHubClient embedded />
-        ) : selectedCategory === "Video SaaS Agent" ? (
-          <VideoStudioClient embedded />
         ) : (
           <>
         {/* Hero Section */}
