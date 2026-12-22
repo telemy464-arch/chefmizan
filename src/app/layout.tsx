@@ -129,6 +129,10 @@ export default function RootLayout({
           src="//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"
           async
         />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600;700;800&display=swap"
+        />
       </head>
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased bg-[#0b1120] text-slate-100 min-h-screen flex flex-col`}>
         {children}

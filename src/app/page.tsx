@@ -19,10 +19,12 @@ import {
   Lock,
   Share2,
   Wrench,
-  Newspaper
+  Newspaper,
+  Film
 } from "lucide-react";
 import GoogleEarthBanner from "@/components/GoogleEarthBanner";
 import ToolsHubClient from "@/components/ToolsHubClient";
+import VideoStudioClient from "@/components/VideoStudioClient";
 
 interface Comment {
   id: string;
@@ -126,7 +128,7 @@ However, Spanish negotiators discovered a historic technicality: during ancient 
   }
 ];
 
-const CATEGORIES = ["Tools", "News"] as const;
+const CATEGORIES = ["Tools", "Video SaaS Agent", "News"] as const;
 type MainCategory = (typeof CATEGORIES)[number];
 
 export default function HomePage() {
@@ -329,11 +331,11 @@ export default function HomePage() {
         {/* Google Earth Pro 3D Satellite Panoramic Masthead with Tactical Pins */}
         <GoogleEarthBanner />
 
-        {/* Categories Bar Navigation (Strictly 2 Categories: Tools & News) */}
+        {/* Categories Bar Navigation (Tools, Video SaaS Agent & News) */}
         <div className="border-t border-slate-800 bg-[#0b1120]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex items-center justify-between">
-              <nav className="flex items-center space-x-2 py-2.5 text-sm font-medium">
+              <nav className="flex items-center space-x-2 py-2.5 overflow-x-auto scrollbar-none text-sm font-medium">
                 {CATEGORIES.map(cat => (
                   <button
                     key={cat}
@@ -346,6 +348,8 @@ export default function HomePage() {
                   >
                     {cat === "Tools" ? (
                       <Wrench className="w-3.5 h-3.5" />
+                    ) : cat === "Video SaaS Agent" ? (
+                      <Film className="w-3.5 h-3.5" />
                     ) : (
                       <Newspaper className="w-3.5 h-3.5" />
                     )}
@@ -378,10 +382,12 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* Main Content Area: Tools (Default) or News */}
+      {/* Main Content Area: Tools (Default), Video SaaS Agent, or News */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {selectedCategory === "Tools" ? (
           <ToolsHubClient embedded />
+        ) : selectedCategory === "Video SaaS Agent" ? (
+          <VideoStudioClient embedded />
         ) : (
           <>
         {/* Hero Section */}
@@ -834,6 +840,18 @@ export default function HomePage() {
                   className="hover:text-rose-400 transition"
                 >
                   Tools
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory("Video SaaS Agent");
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  className="hover:text-rose-400 transition"
+                >
+                  Video SaaS Agent
                 </button>
               </li>
               <li>
