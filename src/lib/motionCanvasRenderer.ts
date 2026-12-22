@@ -1,4 +1,10 @@
-import type { StudioScene, StudioTheme, TextEffectType } from "@/data/studioTemplates";
+import {
+  inferVisualsFromText,
+  type StudioScene,
+  type StudioTheme,
+  type TextEffectType,
+  type VisualCharacterType,
+} from "@/data/studioTemplates";
 
 const FONT_STACK =
   '"Noto Sans Bengali", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
@@ -407,6 +413,313 @@ export interface RenderFrameParams {
   showCaptions?: boolean;
 }
 
+function drawAmbientVisualSparkles(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  theme: StudioTheme,
+  globalTime: number,
+  scale: number
+) {
+  ctx.save();
+  // Floating glowing bokeh particles
+  for (let i = 0; i < 12; i++) {
+    const px = ((Math.sin(i * 1.9 + globalTime * 0.28) + 1) / 2) * width;
+    const py = ((Math.cos(i * 2.3 + globalTime * 0.22) + 1) / 2) * height;
+    const r = (6 + (i % 4) * 5) * scale;
+    const alpha = 0.08 + 0.09 * Math.sin(globalTime * 2.1 + i);
+    ctx.beginPath();
+    ctx.arc(px, py, r, 0, Math.PI * 2);
+    ctx.fillStyle = i % 2 === 0 ? theme.primary : theme.secondary;
+    ctx.globalAlpha = alpha;
+    ctx.fill();
+  }
+
+  // Subtle glowing spotlight behind center
+  const spotGrad = ctx.createRadialGradient(
+    width / 2,
+    height * 0.36,
+    10 * scale,
+    width / 2,
+    height * 0.36,
+    Math.min(width, height) * 0.45
+  );
+  spotGrad.addColorStop(0, theme.primary);
+  spotGrad.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.globalAlpha = theme.isLight ? 0.07 : 0.14;
+  ctx.fillStyle = spotGrad;
+  ctx.fillRect(0, 0, width, height);
+  ctx.restore();
+}
+
+function drawVisualCharacterBadge(params: {
+  ctx: CanvasRenderingContext2D;
+  character: VisualCharacterType;
+  emoji: string;
+  x: number;
+  y: number;
+  radius: number;
+  theme: StudioTheme;
+  globalTime: number;
+  enterT: number;
+  scale: number;
+}) {
+  const { ctx, character, emoji, x, y, radius, theme, globalTime, enterT, scale } = params;
+  const bob = Math.sin(globalTime * 3.1) * 7 * scale;
+  const pop = Math.max(0.05, easeOutBack(enterT));
+  const cy = y + bob;
+
+  ctx.save();
+  ctx.translate(x, cy);
+  ctx.scale(pop, pop);
+
+  // Outer pulsing aura ring
+  const pulseR = radius * (1.24 + 0.06 * Math.sin(globalTime * 4));
+  ctx.beginPath();
+  ctx.arc(0, 0, pulseR, 0, Math.PI * 2);
+  ctx.strokeStyle = theme.primary;
+  ctx.globalAlpha = 0.28;
+  ctx.lineWidth = 2.5 * scale;
+  ctx.stroke();
+
+  // Glass medallion backdrop
+  ctx.globalAlpha = 1;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  const grad = ctx.createLinearGradient(-radius, -radius, radius, radius);
+  grad.addColorStop(0, theme.isLight ? "rgba(255,255,255,0.95)" : "rgba(18, 36, 48, 0.92)");
+  grad.addColorStop(1, theme.isLight ? "rgba(226,232,240,0.95)" : "rgba(8, 16, 28, 0.96)");
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.lineWidth = 3 * scale;
+  ctx.strokeStyle = theme.primary;
+  ctx.stroke();
+
+  // Blinking eye factor (natural blink every ~3.2s)
+  const blinkCycle = globalTime % 3.2;
+  const eyeScaleY = blinkCycle > 3.05 ? 0.15 : 1;
+
+  if (character === "bot") {
+    // Antenna
+    ctx.strokeStyle = theme.primary;
+    ctx.lineWidth = 3 * scale;
+    ctx.beginPath();
+    ctx.moveTo(0, -radius * 0.45);
+    ctx.lineTo(0, -radius * 0.72);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, -radius * 0.76, 6 * scale, 0, Math.PI * 2);
+    ctx.fillStyle = theme.primary;
+    ctx.fill();
+
+    // Robot Head
+    const hw = radius * 1.08;
+    const hh = radius * 0.82;
+    drawRoundedRect(ctx, -hw / 2, -hh / 2 + 4 * scale, hw, hh, 16 * scale);
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fill();
+    ctx.strokeStyle = theme.secondary;
+    ctx.lineWidth = 2.5 * scale;
+    ctx.stroke();
+
+    // Dark glowing visor
+    drawRoundedRect(ctx, -hw * 0.38, -hh * 0.22 + 4 * scale, hw * 0.76, hh * 0.46, 10 * scale);
+    ctx.fillStyle = "#0f172a";
+    ctx.fill();
+
+    // Glowing blinking eyes
+    ctx.fillStyle = theme.primary;
+    ctx.save();
+    ctx.translate(-hw * 0.16, 4 * scale);
+    ctx.scale(1, eyeScaleY);
+    ctx.beginPath();
+    ctx.arc(0, 0, 6.5 * scale, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(hw * 0.16, 4 * scale);
+    ctx.scale(1, eyeScaleY);
+    ctx.beginPath();
+    ctx.arc(0, 0, 6.5 * scale, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Friendly digital smile
+    ctx.strokeStyle = theme.secondary;
+    ctx.lineWidth = 2.5 * scale;
+    ctx.beginPath();
+    ctx.arc(0, hh * 0.24, 9 * scale, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+  } else if (character === "creator") {
+    // Headphone band
+    ctx.strokeStyle = theme.primary;
+    ctx.lineWidth = 5 * scale;
+    ctx.beginPath();
+    ctx.arc(0, -2 * scale, radius * 0.56, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.stroke();
+
+    // Shoulders
+    ctx.fillStyle = theme.secondary;
+    ctx.beginPath();
+    ctx.arc(0, radius * 0.78, radius * 0.52, Math.PI, Math.PI * 2);
+    ctx.fill();
+
+    // Face
+    ctx.fillStyle = "#fde68a";
+    ctx.beginPath();
+    ctx.arc(0, -2 * scale, radius * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Hair cap
+    ctx.fillStyle = "#1e293b";
+    ctx.beginPath();
+    ctx.arc(0, -10 * scale, radius * 0.43, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.fill();
+
+    // Ear cups
+    ctx.fillStyle = theme.primary;
+    drawRoundedRect(ctx, -radius * 0.56, -14 * scale, 11 * scale, 24 * scale, 5 * scale);
+    ctx.fill();
+    drawRoundedRect(ctx, radius * 0.56 - 11 * scale, -14 * scale, 11 * scale, 24 * scale, 5 * scale);
+    ctx.fill();
+
+    // Eyes
+    ctx.fillStyle = "#0f172a";
+    ctx.save();
+    ctx.translate(-10 * scale, -3 * scale);
+    ctx.scale(1, eyeScaleY);
+    ctx.beginPath();
+    ctx.arc(0, 0, 3.8 * scale, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.translate(10 * scale, -3 * scale);
+    ctx.scale(1, eyeScaleY);
+    ctx.beginPath();
+    ctx.arc(0, 0, 3.8 * scale, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Smile
+    ctx.strokeStyle = "#b45309";
+    ctx.lineWidth = 2.6 * scale;
+    ctx.beginPath();
+    ctx.arc(0, 4 * scale, 9 * scale, 0.18 * Math.PI, 0.82 * Math.PI);
+    ctx.stroke();
+  } else if (character === "rocket") {
+    ctx.save();
+    ctx.rotate(-0.35 + Math.sin(globalTime * 4) * 0.06);
+    // Exhaust flame
+    const flameLen = (20 + Math.sin(globalTime * 18) * 8) * scale;
+    ctx.beginPath();
+    ctx.moveTo(-10 * scale, 24 * scale);
+    ctx.lineTo(0, 24 * scale + flameLen);
+    ctx.lineTo(10 * scale, 24 * scale);
+    ctx.closePath();
+    ctx.fillStyle = "#f97316";
+    ctx.fill();
+
+    // Fins
+    ctx.fillStyle = theme.primary;
+    ctx.beginPath();
+    ctx.moveTo(-16 * scale, 10 * scale);
+    ctx.lineTo(-28 * scale, 28 * scale);
+    ctx.lineTo(-10 * scale, 22 * scale);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(16 * scale, 10 * scale);
+    ctx.lineTo(28 * scale, 28 * scale);
+    ctx.lineTo(10 * scale, 22 * scale);
+    ctx.closePath();
+    ctx.fill();
+
+    // Body
+    ctx.fillStyle = "#f8fafc";
+    ctx.beginPath();
+    ctx.moveTo(0, -34 * scale);
+    ctx.quadraticCurveTo(22 * scale, -8 * scale, 15 * scale, 24 * scale);
+    ctx.lineTo(-15 * scale, 24 * scale);
+    ctx.quadraticCurveTo(-22 * scale, -8 * scale, 0, -34 * scale);
+    ctx.fill();
+
+    // Window
+    ctx.beginPath();
+    ctx.arc(0, -4 * scale, 9 * scale, 0, Math.PI * 2);
+    ctx.fillStyle = "#38bdf8";
+    ctx.fill();
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 2.5 * scale;
+    ctx.stroke();
+    ctx.restore();
+  } else if (character === "brain") {
+    // Glowing Neural Idea Core
+    const rayPulse = 1 + 0.1 * Math.sin(globalTime * 5);
+    ctx.strokeStyle = theme.primary;
+    ctx.lineWidth = 2.5 * scale;
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4 + globalTime * 0.4;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 24 * scale, Math.sin(a) * 24 * scale);
+      ctx.lineTo(Math.cos(a) * 35 * scale * rayPulse, Math.sin(a) * 35 * scale * rayPulse);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(0, 0, 22 * scale, 0, Math.PI * 2);
+    ctx.fillStyle = theme.primary;
+    ctx.fill();
+    ctx.font = `${Math.round(28 * scale)}px ${FONT_STACK}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("💡", 0, 2 * scale);
+  } else if (character === "trophy") {
+    // Golden Champion Cup
+    ctx.fillStyle = "#facc15";
+    ctx.beginPath();
+    ctx.moveTo(-22 * scale, -22 * scale);
+    ctx.lineTo(22 * scale, -22 * scale);
+    ctx.quadraticCurveTo(18 * scale, 8 * scale, 0, 12 * scale);
+    ctx.quadraticCurveTo(-18 * scale, 8 * scale, -22 * scale, -22 * scale);
+    ctx.fill();
+    // Stem & Base
+    ctx.fillRect(-5 * scale, 10 * scale, 10 * scale, 14 * scale);
+    drawRoundedRect(ctx, -18 * scale, 22 * scale, 36 * scale, 8 * scale, 4 * scale);
+    ctx.fill();
+    // Star in center
+    ctx.font = `${Math.round(20 * scale)}px ${FONT_STACK}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("⭐", 0, -6 * scale);
+  } else {
+    // Emoji-only centerpiece
+    ctx.font = `${Math.round(radius * 1.05)}px ${FONT_STACK}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(emoji || "✨", 0, 3 * scale);
+  }
+
+  // Floating glossy Emoji reaction badge on bottom-right of medallion
+  if (character !== "none" && emoji) {
+    const ex = radius * 0.78;
+    const ey = radius * 0.56;
+    ctx.beginPath();
+    ctx.arc(ex, ey, 22 * scale, 0, Math.PI * 2);
+    ctx.fillStyle = theme.isLight ? "#ffffff" : "#0b1e28";
+    ctx.fill();
+    ctx.lineWidth = 2.5 * scale;
+    ctx.strokeStyle = theme.primary;
+    ctx.stroke();
+
+    ctx.font = `${Math.round(24 * scale)}px ${FONT_STACK}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(emoji, ex, ey + 2 * scale);
+  }
+
+  ctx.restore();
+}
+
 export function renderMotionFrame({
   ctx,
   width,
@@ -437,6 +750,7 @@ export function renderMotionFrame({
     ctx.fillRect(0, 0, width, height);
   } else {
     drawAmbientBackground(ctx, width, height, theme, globalTime);
+    drawAmbientVisualSparkles(ctx, width, height, theme, globalTime, scale);
   }
 
   ctx.save();
@@ -446,12 +760,36 @@ export function renderMotionFrame({
   const shouldDrawMain = scene.showMainAnimation !== false || !sceneImage;
   const activeTextEffect: TextEffectType = scene.textEffect || "none";
 
+  // Expressive Character + Glossy Emoji Medallion (placed cleanly in top-visual zone)
+  const inferredVisuals = inferVisualsFromText(scene.headline || "", 0);
+  const activeCharacter: VisualCharacterType =
+    scene.character !== undefined ? scene.character : inferredVisuals.character;
+  const activeEmoji = scene.emoji || inferredVisuals.emoji;
+
+  if (shouldDrawMain && scene.template !== "green-screen") {
+    const medRadius = (isPortrait ? 52 : 44) * scale;
+    const medX = isPortrait ? cx : width - 92 * scale;
+    const medY = isPortrait ? 132 * scale : 96 * scale;
+    drawVisualCharacterBadge({
+      ctx,
+      character: activeCharacter,
+      emoji: activeEmoji,
+      x: medX,
+      y: medY,
+      radius: medRadius,
+      theme,
+      globalTime,
+      enterT,
+      scale,
+    });
+  }
+
   if (shouldDrawMain) {
   switch (scene.template) {
     /* ==================== 19 PRO MOTION EFFECTS & TEMPLATES ==================== */
     case "orbit-effect": {
       const orbitR = Math.min(width, height) * (isPortrait ? 0.31 : 0.28);
-      const orbitCy = cy - 20 * scale;
+      const orbitCy = cy + (isPortrait ? 10 : -10) * scale;
       // Glowing orbital rings
       ctx.save();
       ctx.strokeStyle = theme.surfaceBorder;
@@ -462,28 +800,27 @@ export function renderMotionFrame({
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // 6 orbiting glowing nodes
-      const labels = ["AI", "HD", "FX", "PRO", "3D", "GO"];
+      // 6 orbiting expressive emoji nodes
+      const labels = ["🤖", "🎬", "⚡", "💡", "🚀", "🔥"];
       for (let i = 0; i < 6; i++) {
         const angle = globalTime * 0.9 + (i * Math.PI * 2) / 6;
         const nx = cx + Math.cos(angle) * orbitR;
         const ny = orbitCy + Math.sin(angle) * orbitR * 0.65;
         ctx.beginPath();
-        ctx.arc(nx, ny, 26 * scale, 0, Math.PI * 2);
+        ctx.arc(nx, ny, 28 * scale, 0, Math.PI * 2);
         ctx.fillStyle = i % 2 === 0 ? theme.primary : theme.surface;
         ctx.fill();
         ctx.strokeStyle = theme.primary;
-        ctx.lineWidth = 2 * scale;
+        ctx.lineWidth = 2.5 * scale;
         ctx.stroke();
-        ctx.font = `800 ${Math.round(14 * scale)}px ${FONT_STACK}`;
-        ctx.fillStyle = i % 2 === 0 ? "#05140f" : theme.textPrimary;
+        ctx.font = `${Math.round(24 * scale)}px ${FONT_STACK}`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(labels[i], nx, ny + 1);
+        ctx.fillText(labels[i], nx, ny + 2 * scale);
       }
       ctx.restore();
 
-      drawBadge(ctx, scene.badge || "ORBIT EFFECT", cx, orbitCy - orbitR - 56 * scale, theme, scale, enterT);
+      drawBadge(ctx, scene.badge || "ORBIT EFFECT", cx, orbitCy - orbitR - 48 * scale, theme, scale, enterT);
       drawAnimatedTextEffect({
         ctx,
         text: scene.headline,

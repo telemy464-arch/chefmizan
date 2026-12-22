@@ -74,7 +74,6 @@ import {
   ChatAIProvider,
 } from "@/lib/studioLoomEngine";
 
-const CF_ACCOUNT_STORAGE_KEY = "motion_studio_cf_account_id";
 const CF_TOKEN_STORAGE_KEY = "motion_studio_cf_api_token";
 const CF_NEURONS_USED_KEY = "motion_studio_cf_neurons_v1";
 
@@ -345,9 +344,8 @@ export default function VideoStudioClient({
     null
   );
 
-  // Cloudflare Free AI Account (BYOK) state
+  // Cloudflare Free AI Account (BYOK — Token Only, Account ID auto-detected)
   const [showCfModal, setShowCfModal] = useState<boolean>(false);
-  const [cfAccountId, setCfAccountId] = useState<string>("");
   const [cfApiToken, setCfApiToken] = useState<string>("");
   const [neuronsUsedToday, setNeuronsUsedToday] = useState<number>(0);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
@@ -356,10 +354,9 @@ export default function VideoStudioClient({
   const rafRef = useRef<number | null>(null);
   const lastTickRef = useRef<number>(0);
 
-  // Load saved Cloudflare credentials & daily neuron counter
+  // Load saved Cloudflare API Token & daily neuron counter
   useEffect(() => {
     try {
-      setCfAccountId(localStorage.getItem(CF_ACCOUNT_STORAGE_KEY) || "");
       setCfApiToken(localStorage.getItem(CF_TOKEN_STORAGE_KEY) || "");
       const savedNeurons = localStorage.getItem(CF_NEURONS_USED_KEY);
       if (savedNeurons) {
@@ -374,7 +371,7 @@ export default function VideoStudioClient({
     }
   }, []);
 
-  const hasCloudflareKey = Boolean(cfAccountId.trim() && cfApiToken.trim());
+  const hasCloudflareKey = Boolean(cfApiToken.trim());
   const neuronsRemaining = Math.max(0, 10000 - neuronsUsedToday);
   const maskedToken =
     cfApiToken.trim().length > 6 ? `...${cfApiToken.trim().slice(-5)}` : cfApiToken.trim();
@@ -651,11 +648,10 @@ export default function VideoStudioClient({
     }, 3000);
   };
 
-  // === CLOUDFLARE KEY MANAGEMENT ===
+  // === CLOUDFLARE KEY MANAGEMENT (TOKEN ONLY — ACCOUNT ID AUTO-DETECTED) ===
   const handleSaveCloudflareKey = (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      localStorage.setItem(CF_ACCOUNT_STORAGE_KEY, cfAccountId.trim());
       localStorage.setItem(CF_TOKEN_STORAGE_KEY, cfApiToken.trim());
     } catch {
       // ignore
@@ -664,22 +660,20 @@ export default function VideoStudioClient({
     setStatusBanner({
       type: "ok",
       text:
-        cfAccountId.trim() && cfApiToken.trim()
-          ? "তোমার Cloudflare ফ্রি AI অ্যাকাউন্ট যুক্ত হয়েছে! এখন এক ক্লিকেই সব সিন তৈরি হবে।"
+        cfApiToken.trim()
+          ? "তোমার Cloudflare ফ্রি AI API Token যুক্ত হয়েছে! Account ID অটোমেটিক নিয়ে নেবে।"
           : "Cloudflare Key সরানো হয়েছে। ফ্রি Instant Smart Director চালু আছে।",
     });
   };
 
   const handleClearCloudflareKey = () => {
-    setCfAccountId("");
     setCfApiToken("");
     try {
-      localStorage.removeItem(CF_ACCOUNT_STORAGE_KEY);
       localStorage.removeItem(CF_TOKEN_STORAGE_KEY);
     } catch {
       // ignore
     }
-    setStatusBanner({ type: "ok", text: "Cloudflare Key ডিলিট করা হয়েছে।" });
+    setStatusBanner({ type: "ok", text: "Cloudflare API Token ডিলিট করা হয়েছে।" });
   };
 
   const trackNeuronUsage = (delta: number) => {
@@ -727,7 +721,6 @@ export default function VideoStudioClient({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             script,
-            accountId: cfAccountId.trim(),
             apiToken: cfApiToken.trim(),
             audioDuration: audioDuration > 0 ? audioDuration : undefined,
           }),
@@ -1185,8 +1178,8 @@ export default function VideoStudioClient({
         />
       )}
 
-      {/* SLIM FULL-SCREEN STUDIO TOP BAR (NO BIG BANNER!) */}
-      <header className="h-14 border-b border-[#163329] bg-[#04100c]/95 backdrop-blur-md sticky top-0 z-40">
+      {/* SLIM FULL-SCREEN STUDIO TOP BAR (NO BIG BANNER, NEVER OVERLAPS EDITOR!) */}
+      <header className="h-14 border-b border-[#163329] bg-[#04100c]/95 backdrop-blur-md relative z-30 shrink-0">
         <div className="max-w-[1440px] mx-auto h-full px-4 flex items-center justify-between gap-3">
           {/* Left: Compact Brand "Chef Mizan" + quick back to Tools/News */}
           <div className="flex items-center gap-3 flex-shrink-0">
@@ -2438,16 +2431,15 @@ export default function VideoStudioClient({
             )}
 
             <div className="bg-[#061510] border border-[#19382e] rounded-2xl p-4 text-xs text-slate-300 space-y-2">
-              <p className="font-bold text-[#d4e82a]">ধাপে ধাপে নির্দেশিকা:</p>
+              <p className="font-bold text-[#d4e82a]">মাত্র ২ ধাপে ফ্রি Cloudflare AI চালু করো:</p>
               <ol className="list-decimal list-inside space-y-1.5 text-slate-300">
                 <li>নিচের বাটনে ক্লিক করে তোমার Gmail দিয়ে Cloudflare-এ ফ্রি লগইন করো।</li>
                 <li>
                   <strong className="text-white">Create Token → Workers AI</strong> সিলেক্ট করে
-                  Continue → Create Token চাপো ও কপি করো।
-                </li>
-                <li>
-                  Cloudflare ড্যাশবোর্ডের URL বা ডানপাশ থেকে{" "}
-                  <strong className="text-white">Account ID</strong> কপি করে নিচে বসাও।
+                  Create Token চাপো ও টোকেনটি কপি করে নিচে বসাও।{" "}
+                  <span className="text-emerald-300 font-semibold">
+                    (Account ID অটোমেটিক নিয়ে নেবে — আলাদা করে দিতে হবে না!)
+                  </span>
                 </li>
               </ol>
               <a
@@ -2464,26 +2456,13 @@ export default function VideoStudioClient({
             <form onSubmit={handleSaveCloudflareKey} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-slate-300 mb-1.5">
-                  Cloudflare Account ID
-                </label>
-                <input
-                  type="text"
-                  value={cfAccountId}
-                  onChange={(e) => setCfAccountId(e.target.value)}
-                  placeholder="32-character Account ID..."
-                  className="w-full bg-[#061510] border border-[#1c3b30] rounded-xl px-4 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-[#d4e82a]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1.5">
-                  Cloudflare Workers AI API Token
+                  Cloudflare API Key / Token (শুধুমাত্র এই একটাই দাও)
                 </label>
                 <input
                   type="password"
                   value={cfApiToken}
                   onChange={(e) => setCfApiToken(e.target.value)}
-                  placeholder="Workers AI API Token পেস্ট করো..."
+                  placeholder="cfut_... বা Workers AI API Token পেস্ট করো..."
                   className="w-full bg-[#061510] border border-[#1c3b30] rounded-xl px-4 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-[#d4e82a]"
                 />
               </div>

@@ -43,12 +43,22 @@ export type AspectRatio = "16:9" | "9:16" | "1:1";
 
 export type AnimationPace = "standard" | "energetic" | "caption-focus";
 
+export type VisualCharacterType =
+  | "none"
+  | "bot"
+  | "creator"
+  | "rocket"
+  | "brain"
+  | "trophy";
+
 export interface StudioScene {
   id: string;
   template: SceneTemplateType;
   textEffect?: TextEffectType;
   altTemplate?: SceneTemplateType;
   codexId?: string;
+  emoji?: string;
+  character?: VisualCharacterType;
   duration: number; // seconds
   badge?: string;
   headline: string;
@@ -63,6 +73,56 @@ export interface StudioScene {
   imageUrl?: string;
   showMainAnimation?: boolean;
   spokenWords?: { index: number; start: number; end: number; word: string }[];
+}
+
+export const EMOJI_PRESETS: string[] = [
+  "🚀", "🔥", "💡", "🤖", "🎬", "💰", "📈", "⚡",
+  "🧠", "📱", "🎯", "👑", "✨", "🎙️", "💻", "🎉",
+];
+
+export const VISUAL_CHARACTERS: {
+  id: VisualCharacterType;
+  label: string;
+  icon: string;
+}[] = [
+  { id: "creator", label: "Creator Host", icon: "🧑‍💻" },
+  { id: "bot", label: "AI Robot", icon: "🤖" },
+  { id: "rocket", label: "Rocket Boost", icon: "🚀" },
+  { id: "brain", label: "Brain Spark", icon: "🧠" },
+  { id: "trophy", label: "Winner Trophy", icon: "🏆" },
+  { id: "none", label: "শুধু ইমোজি", icon: "✨" },
+];
+
+export function stripEmotionTags(text: string): string {
+  return text.replace(/\[[^\]]+\]/g, "").replace(/\s+/g, " ").trim();
+}
+
+export function inferVisualsFromText(
+  text: string,
+  idx: number
+): { emoji: string; character: VisualCharacterType } {
+  const lower = text.toLowerCase();
+  if (/claude|chatgpt|gemini|ai|bot|code|python|remotion|system|skill/.test(lower)) {
+    return { emoji: "🤖", character: "bot" };
+  }
+  if (/video|film|voice|mic|caption|subtitle|after effects|animation|edit|ভিডিও|ভয়েস|অ্যানিমেশন/.test(lower)) {
+    return { emoji: "🎬", character: "creator" };
+  }
+  if (/speed|fast|growth|boost|shortcut|rocket|launch|দ্রুত|১০ গুণ|৯৫%/.test(lower)) {
+    return { emoji: "🚀", character: "rocket" };
+  }
+  if (/idea|think|learn|consistency|style|guide|ভাবতে|কৌশল|টিপস/.test(lower)) {
+    return { emoji: "💡", character: "brain" };
+  }
+  if (/dm|win|best|pro|free|money|টাকা|ফ্রি|কিন|অর্ডার|ফলো/.test(lower)) {
+    return { emoji: "🎉", character: "trophy" };
+  }
+  const fallbackChars: VisualCharacterType[] = ["creator", "bot", "rocket", "brain", "trophy"];
+  const fallbackEmojis = ["✨", "🔥", "⚡", "🎯", "👑"];
+  return {
+    emoji: fallbackEmojis[idx % fallbackEmojis.length],
+    character: fallbackChars[idx % fallbackChars.length],
+  };
 }
 
 export interface TextEffectMeta {
@@ -402,6 +462,8 @@ export const DEFAULT_INITIAL_SCENES: StudioScene[] = [
     id: "scene-init-1",
     template: "hero-title",
     textEffect: "quick-text-branding",
+    emoji: "🎬",
+    character: "creator",
     duration: 4.5,
     badge: "CHEF MIZAN PRO STUDIO",
     headline: "স্ক্রিপ্ট দাও। অ্যানিমেটেড ভিডিও নাও।",
@@ -412,6 +474,8 @@ export const DEFAULT_INITIAL_SCENES: StudioScene[] = [
     id: "scene-init-2",
     template: "stat-counter",
     textEffect: "bouncing-title-block",
+    emoji: "🚀",
+    character: "rocket",
     duration: 4.0,
     badge: "SPEED BOOST",
     headline: "কন্টেন্ট তৈরি হবে ১০ গুণ দ্রুত",
@@ -423,6 +487,8 @@ export const DEFAULT_INITIAL_SCENES: StudioScene[] = [
     id: "scene-init-3",
     template: "checklist-pop",
     textEffect: "word-by-word-pop",
+    emoji: "🤖",
+    character: "bot",
     duration: 5.0,
     badge: "SMART TIMELINE",
     headline: "এক স্টুডিওতেই সব প্রফেশনাল ইফেক্ট",
@@ -437,6 +503,8 @@ export const DEFAULT_INITIAL_SCENES: StudioScene[] = [
     id: "scene-init-4",
     template: "cta-outro",
     textEffect: "none",
+    emoji: "🎉",
+    character: "trophy",
     duration: 4.0,
     badge: "START TODAY",
     headline: "আজই আপনার প্রথম ভিডিও বানান!",
@@ -453,7 +521,7 @@ export function autoGenerateScenesFromScript(
 ): StudioScene[] {
   const rawLines = script
     .split(/\n+/)
-    .map((l) => l.trim())
+    .map((l) => stripEmotionTags(l))
     .filter((l) => l.length > 0);
 
   const chunks: string[] = [];
@@ -470,36 +538,34 @@ export function autoGenerateScenesFromScript(
 
   const middleTemplates: SceneTemplateType[] =
     pace === "caption-focus"
-      ? ["liquid-glass", "paper-cutout", "headline-stack", "stat-counter", "quote-spotlight"]
+      ? ["headline-stack", "stat-counter", "checklist-pop", "feature-cards", "quote-spotlight"]
       : pace === "energetic"
         ? [
-            "snap-zoom",
-            "orbit-effect",
-            "chat-takeover",
-            "growth-curve",
-            "zoom-portal",
-            "phone-mockup",
+            "headline-stack",
+            "stat-counter",
             "checklist-pop",
-            "frame-break",
+            "feature-cards",
+            "bar-chart",
+            "comparison",
+            "timeline-steps",
+            "kinetic-text",
           ]
         : [
-            "orbit-effect",
-            "growth-curve",
-            "chat-takeover",
-            "liquid-glass",
+            "feature-cards",
+            "stat-counter",
             "checklist-pop",
-            "phone-mockup",
-            "magazine-cover",
-            "dolly-zoom",
+            "headline-stack",
+            "comparison",
+            "timeline-steps",
+            "bar-chart",
+            "quote-spotlight",
           ];
 
   const textEffectsCycle: TextEffectType[] = [
     "quick-text-branding",
     "word-by-word-pop",
     "bouncing-title-block",
-    "cinematic-text-lines",
-    "fast-bounce-stomp",
-    "glitch-typewriter",
+    "none",
   ];
 
   const paceMultiplier = pace === "energetic" ? 0.85 : pace === "caption-focus" ? 1.05 : 1.0;
@@ -509,14 +575,15 @@ export function autoGenerateScenesFromScript(
     const isFirst = idx === 0;
     const isLast = idx === chunks.length - 1 && chunks.length > 1;
     const numMatch = text.match(/([\d০-৯]+(?:\.[\d০-৯]+)?\s*(?:%|x|X|K|M|B|\+|গুণ|লাখ|কোটি|মিনিট|বছর)?)/);
+    const visuals = inferVisualsFromText(text, idx);
 
     let template: SceneTemplateType = "kinetic-text";
     if (isFirst) {
-      template = "studio-reveal";
+      template = "hero-title";
     } else if (isLast) {
       template = "cta-outro";
     } else if (numMatch && idx % 2 === 1) {
-      template = "growth-curve";
+      template = "stat-counter";
     } else {
       template = middleTemplates[(idx - 1) % middleTemplates.length];
     }
@@ -540,6 +607,8 @@ export function autoGenerateScenesFromScript(
       id,
       template,
       textEffect,
+      emoji: visuals.emoji,
+      character: visuals.character,
       duration: baseDuration,
       badge: isFirst ? "CHEF MIZAN STUDIO" : `SCENE 0${idx + 1}`,
       headline,

@@ -37,6 +37,8 @@ import {
   TEMPLATE_CATALOG,
   TEXT_EFFECT_CATALOG,
   ASPECT_DIMENSIONS,
+  EMOJI_PRESETS,
+  VISUAL_CHARACTERS,
   isTemplatePro,
   isTextEffectPro,
 } from "@/data/studioTemplates";
@@ -742,6 +744,59 @@ export default function CapCutEditorWorkspace({
                     </option>
                   ))}
                 </select>
+              </div>
+
+              {/* Visual Character Picker */}
+              <div>
+                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">
+                  ভিজ্যুয়াল ক্যারেক্টার (অ্যানিমেটেড মাসকট)
+                </label>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {VISUAL_CHARACTERS.map((ch) => {
+                    const active = (selectedScene.character || "creator") === ch.id;
+                    return (
+                      <button
+                        key={ch.id}
+                        type="button"
+                        onClick={() => updateSelectedScene({ character: ch.id })}
+                        className={`px-2 py-1.5 rounded-lg border text-[10px] font-bold flex items-center justify-center gap-1 transition ${
+                          active
+                            ? "bg-[#123025] border-[#d4e82a] text-[#d4e82a]"
+                            : "bg-[#05120e] border-[#1c3b30] text-slate-300 hover:border-[#2c5c4b]"
+                        }`}
+                      >
+                        <span>{ch.icon}</span>
+                        <span className="truncate">{ch.label.split(" ")[0]}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Expressive Emoji Reaction Picker */}
+              <div>
+                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">
+                  ইমোজি ব্যাজ (১ ক্লিকে বসাও)
+                </label>
+                <div className="grid grid-cols-8 gap-1">
+                  {EMOJI_PRESETS.map((em) => {
+                    const active = selectedScene.emoji === em;
+                    return (
+                      <button
+                        key={em}
+                        type="button"
+                        onClick={() => updateSelectedScene({ emoji: em })}
+                        className={`h-7 rounded-lg border text-sm flex items-center justify-center transition ${
+                          active
+                            ? "bg-[#123025] border-[#d4e82a] scale-105"
+                            : "bg-[#05120e] border-[#1c3b30] hover:border-[#2c5c4b]"
+                        }`}
+                      >
+                        {em}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <div>
