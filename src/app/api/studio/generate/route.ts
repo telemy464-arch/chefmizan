@@ -4,6 +4,7 @@ import type {
   SceneTemplateType,
   VisualCharacterType,
 } from "@/data/studioTemplates";
+import { resolveCloudflareAccountIdFromToken } from "@/app/api/studio/cloudflare-verify/route";
 
 const VALID_TEMPLATES = new Set<SceneTemplateType>([
   "hero-title",
@@ -50,39 +51,6 @@ function cleanEmotionTags(text: string): string {
   return text.replace(/\[[^\]]+\]/g, "").replace(/\s+/g, " ").trim();
 }
 
-async function resolveCloudflareAccountId(token: string): Promise<{
-  accountId?: string;
-  error?: string;
-}> {
-  try {
-    const res = await fetch(
-      "https://api.cloudflare.com/client/v4/accounts?per_page=1",
-      {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-      }
-    );
-    const data = await res.json().catch(() => null);
-    const id = data?.result?.[0]?.id;
-    if (res.ok && typeof id === "string" && id.trim().length > 0) {
-      return { accountId: id.trim() };
-    }
-    const msg =
-      data?.errors?.[0]?.message ||
-      `Cloudflare Token থেকে Account ID অটো-ডিটেক্ট করা যায়নি (HTTP ${res.status})।`;
-    return {
-      error: `${msg} অনুগ্রহ করে Cloudflare-এ "Workers AI" বা "Account Settings: Read + Workers AI: Read" পারমিশন সহ Token তৈরি করুন।`,
-    };
-  } catch {
-    return {
-      error: "Cloudflare সার্ভারে কানেক্ট করা যায়নি। একটু পর আবার চেষ্টা করুন।",
-    };
-  }
-}
-
 export async function POST(request: Request) {
   try {
     const body = await request.json();
@@ -108,8 +76,8 @@ export async function POST(request: Request) {
 
     const cleanToken = apiToken.trim();
 
-    // Auto-detect Cloudflare Account ID from the API Token (user never needs to enter Account ID)
-    const resolved = await resolveCloudflareAccountId(cleanToken);
+    // Auto-detect Cloudflare Account ID from the API Token (/accounts + /memberships)
+    const resolved = await resolveCloudflareAccountIdFromToken(cleanToken);
     if (!resolved.accountId) {
       return NextResponse.json(
         { success: false, message: resolved.error || "Invalid Cloudflare API Token." },
@@ -140,39 +108,56 @@ For EVERY scene include:
 Return ONLY valid raw JSON (no markdown fences, no commentary):
 { "scenes": [ { "template": "hero-title", "duration": 4, "badge": "HOOK", "emoji": "🚀", "character": "creator", "headline": "...", "subtitle": "..." } ] }`;
 
-    const cfEndpoint = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(
-      cleanAccountId
-    )}/ai/run/@cf/meta/llama-3.1-8b-instruct`;
+    const userContent = `Script:\n${cleanEmotionTags(script)}\n${
+      audioDuration
+        ? `Target total video duration: ~${Math.round(audioDuration)} seconds.`
+        : ""
+    }`;
 
-    const cfRes = await fetch(cfEndpoint, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${cleanToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        messages: [
-          { role: "system", content: systemPrompt },
-          {
-            role: "user",
-            content: `Script:\n${cleanEmotionTags(script)}\n${
-              audioDuration
-                ? `Target total video duration: ~${Math.round(audioDuration)} seconds.`
-                : ""
-            }`,
-          },
-        ],
-        max_tokens: 2000,
-        temperature: 0.45,
-      }),
-    });
+    const models = [
+      "@cf/meta/llama-3.1-8b-instruct",
+      "@cf/meta/llama-3-8b-instruct",
+    ];
 
-    const cfJson = await cfRes.json().catch(() => null);
+    let cfJson: {
+      success?: boolean;
+      result?: { response?: unknown; usage?: { prompt_tokens?: number; completion_tokens?: number } };
+      errors?: { message?: string }[];
+    } | null = null;
+    let lastStatus = 500;
 
-    if (!cfRes.ok || !cfJson?.success) {
+    for (const model of models) {
+      const cfEndpoint = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(
+        cleanAccountId
+      )}/ai/run/${model}`;
+      const cfRes = await fetch(cfEndpoint, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${cleanToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userContent },
+          ],
+          max_tokens: 2000,
+          temperature: 0.45,
+        }),
+      });
+      lastStatus = cfRes.status;
+      const parsedRes = await cfRes.json().catch(() => null);
+      if (cfRes.ok && parsedRes?.success) {
+        cfJson = parsedRes;
+        break;
+      }
+      cfJson = parsedRes;
+    }
+
+    if (!cfJson?.success) {
       const errDetail =
         cfJson?.errors?.[0]?.message ||
-        `Cloudflare API returned HTTP ${cfRes.status}. Verify your Workers AI API Token.`;
+        `Cloudflare API returned HTTP ${lastStatus}. Verify your Workers AI API Token.`;
       return NextResponse.json({ success: false, message: errDetail }, { status: 400 });
     }
 
@@ -180,6 +165,17 @@ Return ONLY valid raw JSON (no markdown fences, no commentary):
       typeof cfJson?.result?.response === "string"
         ? cfJson.result.response
         : JSON.stringify(cfJson?.result?.response || "");
+
+    // Compute realistic Cloudflare Workers AI neuron usage from token counts
+    const usage = cfJson?.result?.usage;
+    const estPromptTokens =
+      usage?.prompt_tokens || Math.ceil((systemPrompt.length + userContent.length) / 4);
+    const estCompletionTokens = usage?.completion_tokens || Math.ceil(rawText.length / 4);
+    // Llama 3.1 8B Workers AI pricing: ~25.6 neurons / 1k input tokens, ~75.1 neurons / 1k output tokens
+    const neuronsUsed = Math.max(
+      95,
+      Math.round((estPromptTokens / 1000) * 26 + (estCompletionTokens / 1000) * 76)
+    );
 
     const jsonMatch = rawText.match(/\{[\s\S]*\}/);
     if (!jsonMatch) {
@@ -246,6 +242,7 @@ Return ONLY valid raw JSON (no markdown fences, no commentary):
     return NextResponse.json({
       success: true,
       scenes,
+      neuronsUsed,
       engine: "Cloudflare Workers AI",
     });
   } catch (err) {

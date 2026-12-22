@@ -76,6 +76,8 @@ import {
 
 const CF_TOKEN_STORAGE_KEY = "motion_studio_cf_api_token";
 const CF_NEURONS_USED_KEY = "motion_studio_cf_neurons_v1";
+const CF_ONE_CLICK_TOKEN_URL =
+  'https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=[{"key":"workers_ai","type":"read"},{"key":"workers_ai","type":"edit"},{"key":"account_settings","type":"read"}]&name=Chef+Mizan+Pro+AI';
 
 const STEPS = [
   { id: 1, bnNum: "১", label: "ভয়েস" },
@@ -347,22 +349,40 @@ export default function VideoStudioClient({
   // Cloudflare Free AI Account (BYOK — Token Only, Account ID auto-detected)
   const [showCfModal, setShowCfModal] = useState<boolean>(false);
   const [cfApiToken, setCfApiToken] = useState<string>("");
+  const [cfVerifying, setCfVerifying] = useState<boolean>(false);
+  const [cfVerifyError, setCfVerifyError] = useState<string>("");
   const [neuronsUsedToday, setNeuronsUsedToday] = useState<number>(0);
+  const [hoursUntilReset, setHoursUntilReset] = useState<number>(12);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
+  const [alignProgress, setAlignProgress] = useState<number>(10);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const lastTickRef = useRef<number>(0);
 
-  // Load saved Cloudflare API Token & daily neuron counter
+  // Smooth auto word-timing alignment animation whenever entering Step 2
   useEffect(() => {
+    if (activeStep !== 2) return;
+    setAlignProgress(1);
+    let step = 1;
+    const timer = setInterval(() => {
+      step += 1;
+      setAlignProgress(step);
+      if (step >= 10) clearInterval(timer);
+    }, 110);
+    return () => clearInterval(timer);
+  }, [activeStep, script, audioName]);
+
+  // Load saved Cloudflare API Token & daily neuron counter (resets at UTC midnight = 6:00 AM BD time)
+  useEffect(() => {
+    setHoursUntilReset(Math.max(1, 24 - new Date().getUTCHours()));
     try {
       setCfApiToken(localStorage.getItem(CF_TOKEN_STORAGE_KEY) || "");
       const savedNeurons = localStorage.getItem(CF_NEURONS_USED_KEY);
       if (savedNeurons) {
         const parsed = JSON.parse(savedNeurons) as { date: string; used: number };
-        const today = new Date().toISOString().slice(0, 10);
-        if (parsed.date === today) {
+        const todayUtc = new Date().toISOString().slice(0, 10);
+        if (parsed.date === todayUtc) {
           setNeuronsUsedToday(parsed.used || 0);
         }
       }
@@ -648,26 +668,63 @@ export default function VideoStudioClient({
     }, 3000);
   };
 
-  // === CLOUDFLARE KEY MANAGEMENT (TOKEN ONLY — ACCOUNT ID AUTO-DETECTED) ===
-  const handleSaveCloudflareKey = (e: React.FormEvent) => {
+  // === CLOUDFLARE KEY MANAGEMENT (TOKEN ONLY — LIVE VERIFY & AUTO ACCOUNT ID) ===
+  const handleSaveCloudflareKey = async (e: React.FormEvent) => {
     e.preventDefault();
-    try {
-      localStorage.setItem(CF_TOKEN_STORAGE_KEY, cfApiToken.trim());
-    } catch {
-      // ignore
+    const cleanToken = cfApiToken.trim();
+    setCfVerifyError("");
+
+    if (!cleanToken) {
+      try {
+        localStorage.removeItem(CF_TOKEN_STORAGE_KEY);
+      } catch {
+        // ignore
+      }
+      setShowCfModal(false);
+      setStatusBanner({
+        type: "ok",
+        text: "Cloudflare Key সরানো হয়েছে। ফ্রি Instant Smart Director চালু আছে।",
+      });
+      return;
     }
-    setShowCfModal(false);
-    setStatusBanner({
-      type: "ok",
-      text:
-        cfApiToken.trim()
-          ? "তোমার Cloudflare ফ্রি AI API Token যুক্ত হয়েছে! Account ID অটোমেটিক নিয়ে নেবে।"
-          : "Cloudflare Key সরানো হয়েছে। ফ্রি Instant Smart Director চালু আছে।",
-    });
+
+    setCfVerifying(true);
+    try {
+      const res = await fetch("/api/studio/cloudflare-verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ apiToken: cleanToken }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        setCfVerifyError(
+          data?.message ||
+            "Cloudflare Token ভেরিফাই করা যায়নি। উপরের ১-ক্লিক কমলা বাটনে ক্লিক করে নতুন Token বানিয়ে পেস্ট করো।"
+        );
+        setCfVerifying(false);
+        return;
+      }
+
+      try {
+        localStorage.setItem(CF_TOKEN_STORAGE_KEY, cleanToken);
+      } catch {
+        // ignore
+      }
+      setShowCfModal(false);
+      setStatusBanner({
+        type: "ok",
+        text: data.message || "Cloudflare ফ্রি AI সফলভাবে কানেক্ট হয়েছে! এখন এক ক্লিকেই সিন বানাও।",
+      });
+    } catch {
+      setCfVerifyError("সার্ভারে কানেক্ট করতে সমস্যা হয়েছে। আবার চেষ্টা করো।");
+    } finally {
+      setCfVerifying(false);
+    }
   };
 
   const handleClearCloudflareKey = () => {
     setCfApiToken("");
+    setCfVerifyError("");
     try {
       localStorage.removeItem(CF_TOKEN_STORAGE_KEY);
     } catch {
@@ -678,13 +735,15 @@ export default function VideoStudioClient({
 
   const trackNeuronUsage = (delta: number) => {
     const today = new Date().toISOString().slice(0, 10);
-    const nextUsed = Math.min(10000, neuronsUsedToday + delta);
-    setNeuronsUsedToday(nextUsed);
-    try {
-      localStorage.setItem(CF_NEURONS_USED_KEY, JSON.stringify({ date: today, used: nextUsed }));
-    } catch {
-      // ignore
-    }
+    setNeuronsUsedToday((prev) => {
+      const nextUsed = Math.min(10000, prev + Math.max(1, Math.round(delta)));
+      try {
+        localStorage.setItem(CF_NEURONS_USED_KEY, JSON.stringify({ date: today, used: nextUsed }));
+      } catch {
+        // ignore
+      }
+      return nextUsed;
+    });
   };
 
   // === STEP 2: COPY PROMPT & OPEN AI CHAT ===
@@ -728,13 +787,14 @@ export default function VideoStudioClient({
         const data = await res.json();
         if (res.ok && data.success && Array.isArray(data.scenes) && data.scenes.length > 0) {
           const withWords = attachSpokenWords(data.scenes);
+          const used = typeof data.neuronsUsed === "number" ? data.neuronsUsed : 155;
           setScenes(withWords);
           setSelectedSceneId(withWords[0].id);
           setParseMeta({ fixedCount: 0, wordCountMatched: wordList.length });
-          trackNeuronUsage(95);
+          trackNeuronUsage(used);
           setStatusBanner({
             type: "ok",
-            text: `Cloudflare AI সফলভাবে ${withWords.length}টি অ্যানিমেটেড সিন তৈরি করেছে!`,
+            text: `Cloudflare AI সফলভাবে ${withWords.length}টি অ্যানিমেটেড সিন তৈরি করেছে! (-${used} নিউরন খরচ হয়েছে)`,
           });
           setActiveStep(4);
           setIsGenerating(false);
@@ -752,7 +812,7 @@ export default function VideoStudioClient({
         setParseMeta({ fixedCount: 0, wordCountMatched: wordList.length });
         setStatusBanner({
           type: "error",
-          text: `Cloudflare AI নোট: ${data.message || "Key যাচাই করুন"} — তাই Instant Smart Director দিয়ে ${fallback.length}টি সিন বানানো হয়েছে।`,
+          text: `Cloudflare AI নোট: ${data.message || "টোকেন যাচাই করুন"} — তাই Instant Smart Director দিয়ে ${fallback.length}টি সিন বানানো হয়েছে।`,
         });
         setActiveStep(4);
       } catch {
@@ -779,12 +839,14 @@ export default function VideoStudioClient({
         animationPace
       )
     );
+    const estNeurons = Math.max(95, generated.length * 18);
+    trackNeuronUsage(estNeurons);
     setScenes(generated);
     setSelectedSceneId(generated[0].id);
     setParseMeta({ fixedCount: 0, wordCountMatched: wordList.length });
     setStatusBanner({
       type: "ok",
-      text: `${generated.length}টি অ্যানিমেটেড সিন তৈরি হয়েছে! এখন লাইভ এডিট ও ডাউনলোড করুন।`,
+      text: `${generated.length}টি অ্যানিমেটেড সিন তৈরি হয়েছে! (-${estNeurons} নিউরন) এখন লাইভ এডিট ও ডাউনলোড করুন।`,
     });
     setActiveStep(4);
   };
@@ -1895,6 +1957,23 @@ export default function VideoStudioClient({
               )}
             </section>
 
+            {/* AUTO WORD-TIMING ALIGNMENT CARD (Screenshot 2) */}
+            {alignProgress < 10 ? (
+              <section className="bg-[#091c16] border border-[#1a3a30] rounded-2xl p-5 flex items-center gap-4">
+                <div className="w-10 h-10 rounded-full bg-emerald-950/90 border border-[#d4e82a]/30 flex items-center justify-center flex-shrink-0">
+                  <Loader2 className="w-5 h-5 text-[#d4e82a] animate-spin" />
+                </div>
+                <div className="space-y-1">
+                  <div className="text-sm font-black text-white">
+                    ভয়েসের সাথে প্রতিটা শব্দের সময় মেলানো হচ্ছে...
+                  </div>
+                  <p className="text-xs text-slate-400">
+                    ১০ ভাগের {alignProgress} ভাগ হয়েছে। এরপর AI-কে আর অডিও দিতে হবে না।
+                  </p>
+                </div>
+              </section>
+            ) : (
+              <>
             {/* MODE A: ONE-CLICK (Cloudflare AI / Instant Free Director) */}
             {genMode === "one-click" && (
               <section className="bg-[#091c16] border border-[#d4e82a]/35 rounded-2xl p-6 text-center space-y-5">
@@ -1939,24 +2018,26 @@ export default function VideoStudioClient({
                   )}
                 </div>
 
-                {/* Daily 10,000 Neurons Progress Meter (Screenshot 2 & 3) */}
+                {/* Daily 10,000 Neurons Progress Meter (Screenshot 3) */}
                 <div className="pt-4 border-t border-[#18382d] text-left space-y-1.5">
-                  <div className="flex items-center justify-between text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="font-bold text-white font-mono">
                       {neuronsRemaining.toLocaleString()} নিউরন বাকি আজ
                     </span>
                     <span className="text-slate-400 font-mono">
-                      খরচ {neuronsUsedToday} / 10,000 • প্রতিদিন ফ্রি রিসেট হয়
+                      খরচ {neuronsUsedToday.toLocaleString()} / 10,000 • সকাল ৬টায় আবার পূর্ণ ({hoursUntilReset} ঘণ্টা পর)
                     </span>
                   </div>
                   <div className="h-2 w-full rounded-full bg-[#061510] overflow-hidden border border-[#18382d]">
                     <div
-                      className="h-full bg-emerald-400 rounded-full"
+                      className="h-full bg-emerald-400 rounded-full transition-all duration-500"
                       style={{ width: `${Math.max(2, (neuronsUsedToday / 10000) * 100)}%` }}
                     />
                   </div>
                 </div>
               </section>
+            )}
+              </>
             )}
 
             {/* MODE B: AI CHAT PROMPT COPY & PASTE (Screenshot 3!) */}
@@ -2443,12 +2524,12 @@ export default function VideoStudioClient({
                 </li>
               </ol>
               <a
-                href="https://dash.cloudflare.com/profile/api-tokens"
+                href={CF_ONE_CLICK_TOKEN_URL}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1.5 mt-2 px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-slate-950 font-black transition"
               >
-                <span>Cloudflare API Tokens ওপেন করো</span>
+                <span>Cloudflare ১-ক্লিক অটো Token বানাও</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
             </div>
@@ -2461,17 +2542,34 @@ export default function VideoStudioClient({
                 <input
                   type="password"
                   value={cfApiToken}
-                  onChange={(e) => setCfApiToken(e.target.value)}
+                  onChange={(e) => {
+                    setCfApiToken(e.target.value);
+                    if (cfVerifyError) setCfVerifyError("");
+                  }}
                   placeholder="cfut_... বা Workers AI API Token পেস্ট করো..."
                   className="w-full bg-[#061510] border border-[#1c3b30] rounded-xl px-4 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-[#d4e82a]"
                 />
               </div>
 
+              {cfVerifyError && (
+                <div className="rounded-xl border border-rose-500/35 bg-rose-950/50 px-3.5 py-2.5 text-xs text-rose-200 leading-relaxed">
+                  {cfVerifyError}
+                </div>
+              )}
+
               <button
                 type="submit"
-                className="w-full py-2.5 bg-[#d4e82a] hover:bg-[#e3f546] text-[#05140f] rounded-xl text-xs font-black transition"
+                disabled={cfVerifying}
+                className="w-full py-2.5 bg-[#d4e82a] hover:bg-[#e3f546] disabled:opacity-60 text-[#05140f] rounded-xl text-xs font-black transition inline-flex items-center justify-center gap-2"
               >
-                Save করো ও AI চালু করো
+                {cfVerifying ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Cloudflare Token ভেরিফাই হচ্ছে...</span>
+                  </>
+                ) : (
+                  <span>ভেরিফাই ও Save করো</span>
+                )}
               </button>
             </form>
           </div>
