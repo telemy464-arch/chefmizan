@@ -1,4 +1,4 @@
-import type { StudioScene, StudioTheme } from "@/data/studioTemplates";
+import type { StudioScene, StudioTheme, TextEffectType } from "@/data/studioTemplates";
 
 const FONT_STACK =
   '"Noto Sans Bengali", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
@@ -17,6 +17,185 @@ function easeOutBack(t: number): number {
   const c1 = 1.70158;
   const c3 = c1 + 1;
   return 1 + c3 * Math.pow(c - 1, 3) + c1 * Math.pow(c - 1, 2);
+}
+
+/**
+ * Renders a headline using one of the 6 manual Text Animation Effects
+ * (Quick Text Branding, Bouncing Title Block, Cinematic Text Lines,
+ * Fast Bounce Stomp, Word-by-Word Pop, Glitch Typewriter).
+ */
+function drawAnimatedTextEffect(params: {
+  ctx: CanvasRenderingContext2D;
+  text: string;
+  cx: number;
+  cy: number;
+  maxWidth: number;
+  fontSize: number;
+  theme: StudioTheme;
+  effect: TextEffectType;
+  elapsed: number;
+  duration: number;
+  scale: number;
+  overrideColor?: string;
+}) {
+  const { ctx, text, cx, cy, maxWidth, fontSize, theme, effect, elapsed, duration, scale, overrideColor } = params;
+  ctx.save();
+  ctx.font = `800 ${fontSize}px ${FONT_STACK}`;
+  const lines = wrapText(ctx, text, maxWidth, 3);
+  const lineH = fontSize * 1.24;
+  const startY = cy - ((lines.length - 1) * lineH) / 2;
+  const fillCol = overrideColor || theme.textPrimary;
+
+  if (effect === "quick-text-branding") {
+    // Sleek accent sweep bar reveals crisp brand title
+    const sweepT = easeOutCubic(elapsed / 0.55);
+    const blockW = Math.min(maxWidth, Math.max(...lines.map((l) => ctx.measureText(l).width), 200 * scale) + 48 * scale);
+    const blockH = lines.length * lineH + 24 * scale;
+
+    // Sweeping vertical reveal bar
+    if (elapsed < 0.7) {
+      const barX = cx - blockW / 2 + blockW * sweepT;
+      ctx.fillStyle = theme.primary;
+      ctx.fillRect(barX - 8 * scale, cy - blockH / 2, 16 * scale * (1 - sweepT * 0.6), blockH);
+    }
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = fillCol;
+    lines.forEach((line, i) => {
+      const lt = easeOutCubic((elapsed - 0.1 - i * 0.1) / 0.4);
+      ctx.save();
+      ctx.globalAlpha *= lt;
+      ctx.fillText(line, cx - (1 - lt) * 30 * scale, startY + i * lineH);
+      ctx.restore();
+    });
+    // Bottom crisp brand underline
+    const uW = blockW * 0.45 * sweepT;
+    drawRoundedRect(ctx, cx - uW / 2, cy + blockH / 2 + 4 * scale, Math.max(4, uW), 5 * scale, 3 * scale);
+    ctx.fillStyle = theme.primary;
+    ctx.fill();
+  } else if (effect === "bouncing-title-block") {
+    // Elastic spring-bouncing accent card behind bold text
+    const bounce = easeOutBack(elapsed / 0.65);
+    const maxLineW = Math.max(...lines.map((l) => ctx.measureText(l).width), 220 * scale);
+    const boxW = Math.min(maxWidth + 24 * scale, maxLineW + 64 * scale);
+    const boxH = lines.length * lineH + 40 * scale;
+
+    ctx.translate(cx, cy);
+    const s = Math.max(0.05, bounce);
+    ctx.scale(s, s);
+    drawRoundedRect(ctx, -boxW / 2, -boxH / 2, boxW, boxH, 22 * scale);
+    ctx.fillStyle = theme.primary;
+    ctx.fill();
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#05140f";
+    lines.forEach((line, i) => {
+      ctx.fillText(line, 0, -((lines.length - 1) * lineH) / 2 + i * lineH);
+    });
+  } else if (effect === "cinematic-text-lines") {
+    // Expanding horizontal cinematic hairlines above & below wide title
+    const lineT = easeOutCubic(elapsed / 0.7);
+    const lineW = Math.min(maxWidth, 640 * scale) * lineT;
+    const blockH = lines.length * lineH + 34 * scale;
+
+    ctx.fillStyle = theme.primary;
+    ctx.fillRect(cx - lineW / 2, cy - blockH / 2, lineW, 3 * scale);
+    ctx.fillRect(cx - lineW / 2, cy + blockH / 2, lineW, 3 * scale);
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = fillCol;
+    lines.forEach((line, i) => {
+      const t = easeOutCubic((elapsed - 0.15 - i * 0.12) / 0.55);
+      ctx.save();
+      ctx.globalAlpha *= t;
+      ctx.fillText(line, cx, startY + i * lineH + (1 - t) * 18 * scale);
+      ctx.restore();
+    });
+  } else if (effect === "fast-bounce-stomp") {
+    // Rhythmic stomp-scale punch
+    const beat = (elapsed * 2.2) % 1;
+    const stomp = elapsed < 0.35 ? 1.35 - 0.35 * easeOutCubic(elapsed / 0.35) : 1 + 0.04 * Math.sin(beat * Math.PI);
+    ctx.translate(cx, cy);
+    ctx.scale(stomp, stomp);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = fillCol;
+    lines.forEach((line, i) => {
+      ctx.fillText(line, 0, -((lines.length - 1) * lineH) / 2 + i * lineH);
+    });
+  } else if (effect === "word-by-word-pop") {
+    // Staggered word-by-word pop with active word highlight
+    const allWords = text.trim().split(/\s+/).filter(Boolean);
+    const activeProg = (elapsed / Math.max(1.0, duration * 0.65)) * allWords.length;
+    let wCursor = 0;
+
+    lines.forEach((line, lineIdx) => {
+      const lineWords = line.split(/\s+/);
+      const totalLineW = ctx.measureText(line).width;
+      let curX = cx - totalLineW / 2;
+      const y = startY + lineIdx * lineH;
+      const spaceW = ctx.measureText(" ").width;
+
+      lineWords.forEach((word) => {
+        const idx = wCursor++;
+        const pop = easeOutBack((activeProg - idx) * 1.5);
+        const isHot = Math.floor(activeProg) === idx || idx === allWords.length - 1;
+        const ww = ctx.measureText(word).width;
+
+        ctx.save();
+        ctx.globalAlpha *= clamp01((activeProg - idx + 0.4) * 2.2);
+        ctx.translate(curX + ww / 2, y);
+        const s = 0.8 + 0.2 * clamp01(pop);
+        ctx.scale(s, s);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = isHot ? theme.primary : fillCol;
+        ctx.fillText(word, 0, 0);
+        ctx.restore();
+        curX += ww + spaceW;
+      });
+    });
+  } else if (effect === "glitch-typewriter") {
+    // Typewriter progressive characters + subtle cyan/rose glitch offset
+    const totalChars = text.length;
+    const shownCount = Math.min(totalChars, Math.max(1, Math.floor((elapsed / 1.1) * totalChars)));
+    const partial = text.slice(0, shownCount) + (shownCount < totalChars ? "▌" : "");
+    const pLines = wrapText(ctx, partial, maxWidth, 3);
+    const pStartY = cy - ((pLines.length - 1) * lineH) / 2;
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const jitter = elapsed < 0.6 || Math.sin(elapsed * 28) > 0.92 ? 3 * scale : 0;
+
+    pLines.forEach((line, i) => {
+      const y = pStartY + i * lineH;
+      if (jitter > 0) {
+        ctx.fillStyle = "rgba(56, 189, 248, 0.7)";
+        ctx.fillText(line, cx - jitter, y);
+        ctx.fillStyle = "rgba(244, 63, 94, 0.7)";
+        ctx.fillText(line, cx + jitter, y);
+      }
+      ctx.fillStyle = fillCol;
+      ctx.fillText(line, cx, y);
+    });
+  } else {
+    // Default smooth fade-up
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = fillCol;
+    lines.forEach((line, i) => {
+      const lt = easeOutCubic((elapsed - 0.1 - i * 0.1) / 0.45);
+      ctx.save();
+      ctx.globalAlpha *= lt;
+      ctx.fillText(line, cx, startY + i * lineH + (1 - lt) * 24 * scale);
+      ctx.restore();
+    });
+  }
+
+  ctx.restore();
 }
 
 function drawRoundedRect(
@@ -252,42 +431,851 @@ export function renderMotionFrame({
   const exitT = remaining < 0.35 ? easeOutCubic(remaining / 0.35) : 1;
   const sceneAlpha = Math.min(enterT, exitT);
 
-  drawAmbientBackground(ctx, width, height, theme, globalTime);
+  if (scene.template === "green-screen") {
+    // True Chroma-Key Green Screen (#00b140) for CapCut / Premiere / After Effects compositing
+    ctx.fillStyle = "#00b140";
+    ctx.fillRect(0, 0, width, height);
+  } else {
+    drawAmbientBackground(ctx, width, height, theme, globalTime);
+  }
 
   ctx.save();
   ctx.globalAlpha = sceneAlpha;
 
   const contentMaxW = width * (isPortrait ? 0.86 : 0.78);
   const shouldDrawMain = scene.showMainAnimation !== false || !sceneImage;
+  const activeTextEffect: TextEffectType = scene.textEffect || "none";
 
   if (shouldDrawMain) {
   switch (scene.template) {
+    /* ==================== 19 PRO MOTION EFFECTS & TEMPLATES ==================== */
+    case "orbit-effect": {
+      const orbitR = Math.min(width, height) * (isPortrait ? 0.31 : 0.28);
+      const orbitCy = cy - 20 * scale;
+      // Glowing orbital rings
+      ctx.save();
+      ctx.strokeStyle = theme.surfaceBorder;
+      ctx.lineWidth = 2 * scale;
+      ctx.setLineDash([8 * scale, 8 * scale]);
+      ctx.beginPath();
+      ctx.arc(cx, orbitCy, orbitR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 6 orbiting glowing nodes
+      const labels = ["AI", "HD", "FX", "PRO", "3D", "GO"];
+      for (let i = 0; i < 6; i++) {
+        const angle = globalTime * 0.9 + (i * Math.PI * 2) / 6;
+        const nx = cx + Math.cos(angle) * orbitR;
+        const ny = orbitCy + Math.sin(angle) * orbitR * 0.65;
+        ctx.beginPath();
+        ctx.arc(nx, ny, 26 * scale, 0, Math.PI * 2);
+        ctx.fillStyle = i % 2 === 0 ? theme.primary : theme.surface;
+        ctx.fill();
+        ctx.strokeStyle = theme.primary;
+        ctx.lineWidth = 2 * scale;
+        ctx.stroke();
+        ctx.font = `800 ${Math.round(14 * scale)}px ${FONT_STACK}`;
+        ctx.fillStyle = i % 2 === 0 ? "#05140f" : theme.textPrimary;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(labels[i], nx, ny + 1);
+      }
+      ctx.restore();
+
+      drawBadge(ctx, scene.badge || "ORBIT EFFECT", cx, orbitCy - orbitR - 56 * scale, theme, scale, enterT);
+      drawAnimatedTextEffect({
+        ctx,
+        text: scene.headline,
+        cx,
+        cy: orbitCy,
+        maxWidth: orbitR * 1.6,
+        fontSize: Math.round((isPortrait ? 40 : 46) * scale),
+        theme,
+        effect: activeTextEffect,
+        elapsed: sceneElapsed,
+        duration: scene.duration,
+        scale,
+      });
+      break;
+    }
+
+    case "chat-takeover": {
+      const topY = (isPortrait ? 150 : 76) * scale;
+      drawBadge(ctx, scene.badge || "CHAT TAKEOVER", cx, topY, theme, scale, enterT);
+      const chatW = Math.min(contentMaxW, (isPortrait ? 620 : 760) * scale);
+      const chatH = (isPortrait ? 520 : 390) * scale;
+      const boxX = cx - chatW / 2;
+      const boxY = topY + 64 * scale;
+
+      drawRoundedRect(ctx, boxX, boxY, chatW, chatH, 26 * scale);
+      ctx.fillStyle = theme.surface;
+      ctx.fill();
+      ctx.strokeStyle = theme.surfaceBorder;
+      ctx.lineWidth = 2 * scale;
+      ctx.stroke();
+
+      const msgs = [
+        { from: "me", text: scene.headline },
+        { from: "ai", text: scene.subtitle || scene.items?.[0] || "১ ক্লিকেই অ্যানিমেটেড ভিডিও রেডি!" },
+        { from: "me", text: scene.items?.[1] || "দারুণ! এখনই ডাউনলোড করি" },
+      ];
+
+      msgs.forEach((m, i) => {
+        const mt = easeOutBack((sceneElapsed - 0.2 - i * 0.55) / 0.45);
+        const bw = chatW * 0.72;
+        const bh = 86 * scale;
+        const bx = m.from === "me" ? boxX + chatW - bw - 26 * scale : boxX + 26 * scale;
+        const by = boxY + (36 + i * 112) * scale + (1 - clamp01(mt)) * 28 * scale;
+
+        ctx.save();
+        ctx.globalAlpha *= clamp01(mt);
+        drawRoundedRect(ctx, bx, by, bw, bh, 20 * scale);
+        ctx.fillStyle = m.from === "me" ? theme.primary : theme.isLight ? "#e2e8f0" : "rgba(255,255,255,0.1)";
+        ctx.fill();
+
+        ctx.font = `700 ${Math.round(21 * scale)}px ${FONT_STACK}`;
+        ctx.fillStyle = m.from === "me" ? "#05140f" : theme.textPrimary;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        const mLines = wrapText(ctx, m.text, bw - 36 * scale, 2);
+        mLines.forEach((ml, li) => {
+          ctx.fillText(ml, bx + 20 * scale, by + bh / 2 - ((mLines.length - 1) * 13 * scale) + li * 26 * scale);
+        });
+        ctx.restore();
+      });
+      break;
+    }
+
+    case "frame-escape": {
+      const fw = Math.min(contentMaxW, (isPortrait ? 520 : 700) * scale);
+      const fh = (isPortrait ? 440 : 340) * scale;
+      const escT = easeOutBack((sceneElapsed - 0.15) / 0.7);
+
+      // Tilted back glowing frame
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(-0.06);
+      drawRoundedRect(ctx, -fw / 2, -fh / 2, fw, fh, 28 * scale);
+      ctx.strokeStyle = theme.primary;
+      ctx.lineWidth = 4 * scale;
+      ctx.stroke();
+      ctx.restore();
+
+      // Escaping foreground card popping out of frame
+      ctx.save();
+      ctx.translate(cx + 18 * scale * clamp01(escT), cy - 22 * scale * clamp01(escT));
+      ctx.scale(0.9 + 0.12 * clamp01(escT), 0.9 + 0.12 * clamp01(escT));
+      drawRoundedRect(ctx, -fw / 2, -fh / 2, fw, fh, 28 * scale);
+      ctx.fillStyle = theme.surface;
+      ctx.fill();
+      ctx.strokeStyle = theme.secondary;
+      ctx.lineWidth = 2 * scale;
+      ctx.stroke();
+      ctx.restore();
+
+      drawBadge(ctx, scene.badge || "FRAME ESCAPE", cx, cy - fh / 2 - 42 * scale, theme, scale, enterT);
+      drawAnimatedTextEffect({
+        ctx,
+        text: scene.headline,
+        cx: cx + 18 * scale * clamp01(escT),
+        cy: cy - 22 * scale * clamp01(escT),
+        maxWidth: fw - 64 * scale,
+        fontSize: Math.round((isPortrait ? 42 : 48) * scale),
+        theme,
+        effect: activeTextEffect,
+        elapsed: sceneElapsed,
+        duration: scene.duration,
+        scale,
+      });
+      break;
+    }
+
+    case "snap-zoom": {
+      const snap = sceneElapsed < 0.35 ? 1.75 - 0.75 * easeOutCubic(sceneElapsed / 0.35) : 1 + 0.03 * Math.sin(sceneElapsed * 2);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(snap, snap);
+      ctx.translate(-cx, -cy);
+      drawBadge(ctx, scene.badge || "SNAP ZOOM", cx, cy - 150 * scale, theme, scale, enterT);
+      drawAnimatedTextEffect({
+        ctx,
+        text: scene.headline,
+        cx,
+        cy,
+        maxWidth: contentMaxW,
+        fontSize: Math.round((isPortrait ? 52 : 64) * scale),
+        theme,
+        effect: activeTextEffect === "none" ? "fast-bounce-stomp" : activeTextEffect,
+        elapsed: sceneElapsed,
+        duration: scene.duration,
+        scale,
+      });
+      ctx.restore();
+      break;
+    }
+
+    case "checklist-pop": {
+      const topY = (isPortrait ? 165 : 86) * scale;
+      drawBadge(ctx, scene.badge || "CHECKLIST POP", cx, topY, theme, scale, enterT);
+      drawAnimatedTextEffect({
+        ctx,
+        text: scene.headline,
+        cx,
+        cy: topY + 86 * scale,
+        maxWidth: contentMaxW,
+        fontSize: Math.round((isPortrait ? 36 : 42) * scale),
+        theme,
+        effect: activeTextEffect,
+        elapsed: sceneElapsed,
+        duration: scene.duration,
+        scale,
+      });
+
+      const items = (scene.items && scene.items.length > 0 ? scene.items : ["Fast Setup", "Pro Motion", "Free HD Export"]).slice(0, 4);
+      const rowW = Math.min(contentMaxW, (isPortrait ? 600 : 780) * scale);
+      const rowH = 76 * scale;
+      const startY = topY + 175 * scale;
+
+      items.forEach((it, i) => {
+        const pt = easeOutBack((sceneElapsed - 0.25 - i * 0.26) / 0.45);
+        const ry = startY + i * (rowH + 18 * scale);
+        ctx.save();
+        ctx.globalAlpha *= clamp01(pt);
+        ctx.translate(cx, ry + rowH / 2);
+        const s = 0.8 + 0.2 * clamp01(pt);
+        ctx.scale(s, s);
+        drawRoundedRect(ctx, -rowW / 2, -rowH / 2, rowW, rowH, 18 * scale);
+        ctx.fillStyle = theme.surface;
+        ctx.fill();
+        ctx.strokeStyle = theme.primary;
+        ctx.lineWidth = 2 * scale;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(-rowW / 2 + 38 * scale, 0, 18 * scale, 0, Math.PI * 2);
+        ctx.fillStyle = theme.primary;
+        ctx.fill();
+        ctx.font = `900 ${Math.round(18 * scale)}px ${FONT_STACK}`;
+        ctx.fillStyle = "#05140f";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("✓", -rowW / 2 + 38 * scale, 1);
+
+        ctx.font = `700 ${Math.round(23 * scale)}px ${FONT_STACK}`;
+        ctx.fillStyle = theme.textPrimary;
+        ctx.textAlign = "left";
+        ctx.fillText(it.slice(0, 48), -rowW / 2 + 74 * scale, 1);
+        ctx.restore();
+      });
+      break;
+    }
+
+    case "headline-stack": {
+      const words = scene.headline.trim().split(/\s+/).filter(Boolean);
+      const third = Math.max(1, Math.ceil(words.length / 3));
+      const rows = [
+        words.slice(0, third).join(" "),
+        words.slice(third, third * 2).join(" "),
+        words.slice(third * 2).join(" "),
+      ].filter(Boolean);
+
+      const barH = (isPortrait ? 92 : 96) * scale;
+      const startY = cy - ((rows.length - 1) * (barH + 16 * scale)) / 2;
+
+      rows.forEach((row, i) => {
+        const rt = easeOutBack((sceneElapsed - i * 0.2) / 0.5);
+        const y = startY + i * (barH + 16 * scale);
+        const dir = i % 2 === 0 ? -1 : 1;
+        const xOff = (1 - clamp01(rt)) * 180 * scale * dir;
+
+        ctx.save();
+        ctx.globalAlpha *= clamp01(rt);
+        ctx.font = `900 ${Math.round((isPortrait ? 42 : 52) * scale)}px ${FONT_STACK}`;
+        const tw = Math.min(contentMaxW, ctx.measureText(row).width + 64 * scale);
+        drawRoundedRect(ctx, cx - tw / 2 + xOff, y - barH / 2, tw, barH, 18 * scale);
+        ctx.fillStyle = i === 1 ? theme.primary : theme.surface;
+        ctx.fill();
+        ctx.strokeStyle = theme.primary;
+        ctx.lineWidth = 2 * scale;
+        ctx.stroke();
+
+        ctx.fillStyle = i === 1 ? "#05140f" : theme.textPrimary;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(row, cx + xOff, y + 2);
+        ctx.restore();
+      });
+      break;
+    }
+
+    case "zoom-portal": {
+      // Expanding glowing concentric portal rings
+      ctx.save();
+      for (let i = 0; i < 6; i++) {
+        const p = ((globalTime * 0.55 + i / 6) % 1);
+        const r = p * Math.max(width, height) * 0.65;
+        ctx.globalAlpha = (1 - p) * 0.45;
+        ctx.strokeStyle = i % 2 === 0 ? theme.primary : theme.secondary;
+        ctx.lineWidth = (2 + p * 6) * scale;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      const zoomIn = 0.75 + 0.25 * easeOutBack(sceneElapsed / 0.65);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(zoomIn, zoomIn);
+      ctx.translate(-cx, -cy);
+      drawBadge(ctx, scene.badge || "ZOOM PORTAL", cx, cy - 145 * scale, theme, scale, enterT);
+      drawAnimatedTextEffect({
+        ctx,
+        text: scene.headline,
+        cx,
+        cy,
+        maxWidth: contentMaxW,
+        fontSize: Math.round((isPortrait ? 48 : 56) * scale),
+        theme,
+        effect: activeTextEffect,
+        elapsed: sceneElapsed,
+        duration: scene.duration,
+        scale,
+      });
+      ctx.restore();
+      break;
+    }
+
+    case "growth-curve": {
+      const topY = (isPortrait ? 155 : 80) * scale;
+      drawBadge(ctx, scene.badge || "GROWTH CURVE", cx, topY, theme, scale, enterT);
+      drawAnimatedTextEffect({
+        ctx,
+        text: scene.headline,
+        cx,
+        cy: topY + 86 * scale,
+        maxWidth: contentMaxW,
+        fontSize: Math.round((isPortrait ? 38 : 44) * scale),
+        theme,
+        effect: activeTextEffect,
+        elapsed: sceneElapsed,
+        duration: scene.duration,
+        scale,
+      });
+
+      const gw = Math.min(contentMaxW, (isPortrait ? 600 : 820) * scale);
+      const gh = (isPortrait ? 340 : 260) * scale;
+      const gx = cx - gw / 2;
+      const gy = cy + (isPortrait ? 240 : 210) * scale;
+      const drawT = easeOutCubic((sceneElapsed - 0.2) / 1.3);
+
+      // Axes
+      ctx.strokeStyle = theme.surfaceBorder;
+      ctx.lineWidth = 2 * scale;
+      ctx.beginPath();
+      ctx.moveTo(gx, gy - gh);
+      ctx.lineTo(gx, gy);
+      ctx.lineTo(gx + gw, gy);
+      ctx.stroke();
+
+      // Animated Exponential Curve
+      ctx.save();
+      ctx.strokeStyle = theme.primary;
+      ctx.lineWidth = 6 * scale;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      const steps = 40;
+      let tipX = gx;
+      let tipY = gy;
+      for (let i = 0; i <= steps; i++) {
+        const u = (i / steps) * drawT;
+        const px = gx + u * gw;
+        const py = gy - Math.pow(u, 2.2) * gh;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+        tipX = px;
+        tipY = py;
+      }
+      ctx.stroke();
+
+      // Glowing Tip Dot + Metric Badge
+      ctx.beginPath();
+      ctx.arc(tipX, tipY, 12 * scale, 0, Math.PI * 2);
+      ctx.fillStyle = theme.primary;
+      ctx.fill();
+
+      ctx.font = `900 ${Math.round(36 * scale)}px ${FONT_STACK}`;
+      ctx.fillStyle = theme.primary;
+      ctx.textAlign = "right";
+      ctx.fillText(scene.statValue || "+10x", tipX - 18 * scale, tipY - 22 * scale);
+      ctx.restore();
+      break;
+    }
+
+    case "studio-reveal": {
+      const revealT = easeOutCubic(sceneElapsed / 0.7);
+      drawBadge(ctx, scene.badge || "STUDIO REVEAL", cx, cy - 155 * scale, theme, scale, enterT);
+      drawAnimatedTextEffect({
+        ctx,
+        text: scene.headline,
+        cx,
+        cy: cy - 10 * scale,
+        maxWidth: contentMaxW,
+        fontSize: Math.round((isPortrait ? 48 : 58) * scale),
+        theme,
+        effect: activeTextEffect === "none" ? "quick-text-branding" : activeTextEffect,
+        elapsed: sceneElapsed,
+        duration: scene.duration,
+        scale,
+      });
+
+      if (scene.subtitle) {
+        ctx.font = `500 ${Math.round(23 * scale)}px ${FONT_STACK}`;
+        ctx.fillStyle = theme.textMuted;
+        ctx.textAlign = "center";
+        ctx.fillText(scene.subtitle, cx, cy + 125 * scale);
+      }
+
+      // Dual cinematic shutter bars sweeping open
+      if (revealT < 0.99) {
+        const shutterH = (height / 2) * (1 - revealT);
+        ctx.fillStyle = "#040d0a";
+        ctx.fillRect(0, 0, width, shutterH);
+        ctx.fillRect(0, height - shutterH, width, shutterH);
+        ctx.fillStyle = theme.primary;
+        ctx.fillRect(0, shutterH - 3 * scale, width, 3 * scale);
+        ctx.fillRect(0, height - shutterH, width, 3 * scale);
+      }
+      break;
+    }
+
+    case "b-roll-overlay": {
+      const frameW = width * (isPortrait ? 0.84 : 0.72);
+      const frameH = height * (isPortrait ? 0.44 : 0.52);
+      const fx = cx - frameW / 2;
+      const fy = cy - frameH / 2 - 45 * scale;
+
+      drawRoundedRect(ctx, fx, fy, frameW, frameH, 24 * scale);
+      ctx.fillStyle = theme.surface;
+      ctx.fill();
+      ctx.strokeStyle = theme.primary;
+      ctx.lineWidth = 3 * scale;
+      ctx.stroke();
+
+      if (!sceneImage) {
+        ctx.font = `700 ${Math.round(22 * scale)}px ${FONT_STACK}`;
+        ctx.fillStyle = theme.textMuted;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("B-ROLL / ছবি আপলোড করুন (ডান প্যানেল থেকে)", cx, fy + frameH / 2);
+      }
+
+      // Kinetic lower-third bar
+      const ltW = frameW;
+      const ltH = 104 * scale;
+      const ltY = fy + frameH + 22 * scale;
+      drawRoundedRect(ctx, fx, ltY, ltW, ltH, 18 * scale);
+      ctx.fillStyle = theme.surface;
+      ctx.fill();
+      ctx.fillStyle = theme.primary;
+      ctx.fillRect(fx, ltY + 14 * scale, 8 * scale, ltH - 28 * scale);
+
+      drawAnimatedTextEffect({
+        ctx,
+        text: scene.headline,
+        cx,
+        cy: ltY + ltH / 2,
+        maxWidth: ltW - 48 * scale,
+        fontSize: Math.round((isPortrait ? 28 : 34) * scale),
+        theme,
+        effect: activeTextEffect,
+        elapsed: sceneElapsed,
+        duration: scene.duration,
+        scale,
+      });
+      break;
+    }
+
+    case "paper-cutout": {
+      const cw = Math.min(contentMaxW, (isPortrait ? 580 : 780) * scale);
+      const ch = (isPortrait ? 420 : 340) * scale;
+      const pop = easeOutBack(sceneElapsed / 0.55);
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(-0.03 * clamp01(pop));
+      ctx.scale(0.85 + 0.15 * clamp01(pop), 0.85 + 0.15 * clamp01(pop));
+
+      // Hard cutout shadow
+      drawRoundedRect(ctx, -cw / 2 + 16 * scale, -ch / 2 + 18 * scale, cw, ch, 12 * scale);
+      ctx.fillStyle = "rgba(0, 0, 0, 0.38)";
+      ctx.fill();
+
+      // Tactile warm paper card
+      drawRoundedRect(ctx, -cw / 2, -ch / 2, cw, ch, 12 * scale);
+      ctx.fillStyle = "#faf5eb";
+      ctx.fill();
+      ctx.strokeStyle = "#d6c7ae";
+      ctx.lineWidth = 3 * scale;
+      ctx.stroke();
+
+      // Tape strip on top
+      drawRoundedRect(ctx, -64 * scale, -ch / 2 - 14 * scale, 128 * scale, 28 * scale, 4 * scale);
+      ctx.fillStyle = theme.primary;
+      ctx.fill();
+
+      ctx.restore();
+
+      drawAnimatedTextEffect({
+        ctx,
+        text: scene.headline,
+        cx,
+        cy,
+        maxWidth: cw - 68 * scale,
+        fontSize: Math.round((isPortrait ? 40 : 48) * scale),
+        theme,
+        effect: activeTextEffect,
+        elapsed: sceneElapsed,
+        duration: scene.duration,
+        scale,
+        overrideColor: "#1c1917",
+      });
+      break;
+    }
+
+    case "dolly-zoom": {
+      // Vertigo opposing background vs foreground zoom
+      const dollyP = clamp01(sceneElapsed / Math.max(1.5, scene.duration));
+      const bgScale = 1 + dollyP * 0.25;
+      const fgScale = 1.15 - dollyP * 0.18;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(bgScale, bgScale);
+      ctx.strokeStyle = theme.primary;
+      ctx.globalAlpha *= 0.22;
+      ctx.lineWidth = 2 * scale;
+      for (let i = 1; i <= 4; i++) {
+        drawRoundedRect(ctx, -i * 130 * scale, -i * 95 * scale, i * 260 * scale, i * 190 * scale, 20 * scale);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(fgScale, fgScale);
+      ctx.translate(-cx, -cy);
+      drawBadge(ctx, scene.badge || "DOLLY ZOOM", cx, cy - 145 * scale, theme, scale, enterT);
+      drawAnimatedTextEffect({
+        ctx,
+        text: scene.headline,
+        cx,
+        cy,
+        maxWidth: contentMaxW,
+        fontSize: Math.round((isPortrait ? 48 : 58) * scale),
+        theme,
+        effect: activeTextEffect,
+        elapsed: sceneElapsed,
+        duration: scene.duration,
+        scale,
+      });
+      ctx.restore();
+      break;
+    }
+
+    case "magazine-cover": {
+      const mw = Math.min(contentMaxW, (isPortrait ? 600 : 540) * scale);
+      const mh = Math.min(height * 0.78, (isPortrait ? 860 : 590) * scale);
+      const mx = cx - mw / 2;
+      const my = cy - mh / 2 - 20 * scale;
+
+      drawRoundedRect(ctx, mx, my, mw, mh, 18 * scale);
+      ctx.fillStyle = theme.surface;
+      ctx.fill();
+      ctx.strokeStyle = theme.primary;
+      ctx.lineWidth = 4 * scale;
+      ctx.stroke();
+
+      // Bold Masthead
+      ctx.font = `900 ${Math.round(52 * scale)}px Georgia, serif`;
+      ctx.fillStyle = theme.primary;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.fillText("CHEF MIZAN", cx, my + 24 * scale);
+
+      ctx.fillStyle = theme.surfaceBorder;
+      ctx.fillRect(mx + 28 * scale, my + 92 * scale, mw - 56 * scale, 2 * scale);
+
+      ctx.font = `700 ${Math.round(14 * scale)}px ${FONT_STACK}`;
+      ctx.fillStyle = theme.textMuted;
+      ctx.fillText("SPECIAL EDITION • 2026 • EXCLUSIVE", cx, my + 104 * scale);
+
+      drawAnimatedTextEffect({
+        ctx,
+        text: scene.headline,
+        cx,
+        cy: my + mh * 0.56,
+        maxWidth: mw - 64 * scale,
+        fontSize: Math.round((isPortrait ? 42 : 40) * scale),
+        theme,
+        effect: activeTextEffect,
+        elapsed: sceneElapsed,
+        duration: scene.duration,
+        scale,
+      });
+      break;
+    }
+
+    case "liquid-glass": {
+      const gw = Math.min(contentMaxW, (isPortrait ? 600 : 820) * scale);
+      const gh = (isPortrait ? 420 : 350) * scale;
+      const gx = cx - gw / 2;
+      const gy = cy - gh / 2;
+
+      // Frosted translucent glass card
+      drawRoundedRect(ctx, gx, gy, gw, gh, 32 * scale);
+      ctx.fillStyle = theme.isLight ? "rgba(255,255,255,0.65)" : "rgba(255,255,255,0.09)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,0.32)";
+      ctx.lineWidth = 2.5 * scale;
+      ctx.stroke();
+
+      // Drifting liquid diagonal sheen highlight
+      ctx.save();
+      drawRoundedRect(ctx, gx, gy, gw, gh, 32 * scale);
+      ctx.clip();
+      const sheenX = gx + ((globalTime * 0.45) % 1.4) * gw - 120 * scale;
+      const sheenGrad = ctx.createLinearGradient(sheenX, gy, sheenX + 160 * scale, gy + gh);
+      sheenGrad.addColorStop(0, "rgba(255,255,255,0)");
+      sheenGrad.addColorStop(0.5, "rgba(255,255,255,0.18)");
+      sheenGrad.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = sheenGrad;
+      ctx.fillRect(gx, gy, gw, gh);
+      ctx.restore();
+
+      drawBadge(ctx, scene.badge || "LIQUID GLASS", cx, gy + 36 * scale, theme, scale, enterT);
+      drawAnimatedTextEffect({
+        ctx,
+        text: scene.headline,
+        cx,
+        cy: cy + 16 * scale,
+        maxWidth: gw - 70 * scale,
+        fontSize: Math.round((isPortrait ? 42 : 50) * scale),
+        theme,
+        effect: activeTextEffect,
+        elapsed: sceneElapsed,
+        duration: scene.duration,
+        scale,
+      });
+      break;
+    }
+
+    case "zoom-through-cut": {
+      const zt =
+        sceneElapsed < 0.32
+          ? 0.45 + 0.55 * easeOutCubic(sceneElapsed / 0.32)
+          : remaining < 0.3
+            ? 1 + (1 - remaining / 0.3) * 1.4
+            : 1;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(zt, zt);
+      ctx.translate(-cx, -cy);
+      drawBadge(ctx, scene.badge || "ZOOM CUT", cx, cy - 140 * scale, theme, scale, enterT);
+      drawAnimatedTextEffect({
+        ctx,
+        text: scene.headline,
+        cx,
+        cy,
+        maxWidth: contentMaxW,
+        fontSize: Math.round((isPortrait ? 48 : 58) * scale),
+        theme,
+        effect: activeTextEffect,
+        elapsed: sceneElapsed,
+        duration: scene.duration,
+        scale,
+      });
+      ctx.restore();
+      break;
+    }
+
+    case "green-screen": {
+      // Crisp lower/center overlay on pure chroma-key green background
+      drawBadge(ctx, scene.badge || "CHROMA KEY", cx, cy - 140 * scale, theme, scale, enterT);
+      drawAnimatedTextEffect({
+        ctx,
+        text: scene.headline,
+        cx,
+        cy,
+        maxWidth: contentMaxW,
+        fontSize: Math.round((isPortrait ? 48 : 58) * scale),
+        theme,
+        effect: activeTextEffect === "none" ? "bouncing-title-block" : activeTextEffect,
+        elapsed: sceneElapsed,
+        duration: scene.duration,
+        scale,
+        overrideColor: "#ffffff",
+      });
+      break;
+    }
+
+    case "frame-break": {
+      const split = easeOutBack((sceneElapsed - 0.15) / 0.65) * 34 * scale;
+      const bw = Math.min(contentMaxW, (isPortrait ? 560 : 760) * scale);
+      const bh = (isPortrait ? 380 : 310) * scale;
+      const corner = 54 * scale;
+
+      ctx.save();
+      ctx.strokeStyle = theme.primary;
+      ctx.lineWidth = 6 * scale;
+      ctx.lineCap = "round";
+
+      // 4 bursting corner brackets
+      const drawBracket = (x: number, y: number, dx: number, dy: number) => {
+        ctx.beginPath();
+        ctx.moveTo(x + dx * corner, y);
+        ctx.lineTo(x, y);
+        ctx.lineTo(x, y + dy * corner);
+        ctx.stroke();
+      };
+      drawBracket(cx - bw / 2 - split, cy - bh / 2 - split, 1, 1);
+      drawBracket(cx + bw / 2 + split, cy - bh / 2 - split, -1, 1);
+      drawBracket(cx - bw / 2 - split, cy + bh / 2 + split, 1, -1);
+      drawBracket(cx + bw / 2 + split, cy + bh / 2 + split, -1, -1);
+      ctx.restore();
+
+      drawBadge(ctx, scene.badge || "FRAME BREAK", cx, cy - bh / 2 + 20 * scale, theme, scale, enterT);
+      drawAnimatedTextEffect({
+        ctx,
+        text: scene.headline,
+        cx,
+        cy: cy + 12 * scale,
+        maxWidth: bw - 48 * scale,
+        fontSize: Math.round((isPortrait ? 44 : 52) * scale),
+        theme,
+        effect: activeTextEffect,
+        elapsed: sceneElapsed,
+        duration: scene.duration,
+        scale,
+      });
+      break;
+    }
+
+    case "digital-zoom": {
+      const stepScale = sceneElapsed > 1.6 ? 1.24 : sceneElapsed > 0.8 ? 1.12 : 1.0;
+      const smoothScale = 1 + (stepScale - 1) * easeOutCubic((sceneElapsed % 0.8) / 0.25);
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(smoothScale, smoothScale);
+      ctx.translate(-cx, -cy);
+      drawAnimatedTextEffect({
+        ctx,
+        text: scene.headline,
+        cx,
+        cy,
+        maxWidth: contentMaxW,
+        fontSize: Math.round((isPortrait ? 46 : 56) * scale),
+        theme,
+        effect: activeTextEffect,
+        elapsed: sceneElapsed,
+        duration: scene.duration,
+        scale,
+      });
+      ctx.restore();
+
+      // Viewfinder HUD overlay
+      ctx.save();
+      ctx.strokeStyle = theme.primary;
+      ctx.lineWidth = 2.5 * scale;
+      ctx.strokeRect(42 * scale, 42 * scale, width - 84 * scale, height - 84 * scale);
+      ctx.fillStyle = "#ef4444";
+      ctx.beginPath();
+      ctx.arc(72 * scale, 72 * scale, 7 * scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.font = `700 ${Math.round(16 * scale)}px monospace`;
+      ctx.fillStyle = theme.textPrimary;
+      ctx.textAlign = "left";
+      ctx.fillText(`REC • ZOOM ${stepScale.toFixed(2)}x`, 88 * scale, 77 * scale);
+      ctx.restore();
+      break;
+    }
+
+    case "phone-mockup": {
+      const pw = (isPortrait ? 440 : 320) * scale;
+      const ph = (isPortrait ? 780 : 540) * scale;
+      const px = cx - pw / 2;
+      const py = cy - ph / 2 - 20 * scale;
+      const floatY = Math.sin(globalTime * 2.2) * 8 * scale;
+
+      ctx.save();
+      ctx.translate(0, floatY);
+      // Outer phone chassis
+      drawRoundedRect(ctx, px, py, pw, ph, 44 * scale);
+      ctx.fillStyle = "#090d16";
+      ctx.fill();
+      ctx.strokeStyle = theme.primary;
+      ctx.lineWidth = 4 * scale;
+      ctx.stroke();
+
+      // Inner screen
+      drawRoundedRect(ctx, px + 14 * scale, py + 14 * scale, pw - 28 * scale, ph - 28 * scale, 34 * scale);
+      ctx.fillStyle = theme.surface;
+      ctx.fill();
+
+      // Dynamic Island notch
+      drawRoundedRect(ctx, cx - 44 * scale, py + 26 * scale, 88 * scale, 20 * scale, 10 * scale);
+      ctx.fillStyle = "#000000";
+      ctx.fill();
+
+      drawBadge(ctx, scene.badge || "APP PREVIEW", cx, py + 84 * scale, theme, scale * 0.85, enterT);
+      drawAnimatedTextEffect({
+        ctx,
+        text: scene.headline,
+        cx,
+        cy: py + ph * 0.48,
+        maxWidth: pw - 64 * scale,
+        fontSize: Math.round((isPortrait ? 32 : 28) * scale),
+        theme,
+        effect: activeTextEffect,
+        elapsed: sceneElapsed,
+        duration: scene.duration,
+        scale,
+      });
+
+      if (scene.subtitle) {
+        ctx.font = `500 ${Math.round(17 * scale)}px ${FONT_STACK}`;
+        ctx.fillStyle = theme.textMuted;
+        ctx.textAlign = "center";
+        ctx.fillText(scene.subtitle.slice(0, 32), cx, py + ph * 0.72);
+      }
+      ctx.restore();
+      break;
+    }
+
+    /* ==================== CORE 10 SAAS TEMPLATES ==================== */
     case "hero-title": {
       const badgeY = cy - (isPortrait ? 210 : 145) * scale;
       drawBadge(ctx, scene.badge || "AI MOTION STUDIO", cx, badgeY, theme, scale, enterT);
 
-      const hFontSize = Math.round((isPortrait ? 52 : 62) * scale);
-      ctx.font = `800 ${hFontSize}px ${FONT_STACK}`;
-      const lines = wrapText(ctx, scene.headline, contentMaxW, 3);
-      const lineH = hFontSize * 1.24;
-      const startY = cy - ((lines.length - 1) * lineH) / 2 - 15 * scale;
-
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillStyle = theme.textPrimary;
-
-      lines.forEach((line, i) => {
-        const lt = easeOutCubic((sceneElapsed - 0.12 - i * 0.12) / 0.5);
-        ctx.save();
-        ctx.globalAlpha *= lt;
-        ctx.fillText(line, cx, startY + i * lineH + (1 - lt) * 32 * scale);
-        ctx.restore();
+      drawAnimatedTextEffect({
+        ctx,
+        text: scene.headline,
+        cx,
+        cy: cy - 15 * scale,
+        maxWidth: contentMaxW,
+        fontSize: Math.round((isPortrait ? 52 : 62) * scale),
+        theme,
+        effect: activeTextEffect,
+        elapsed: sceneElapsed,
+        duration: scene.duration,
+        scale,
       });
 
-      // Accent bar
       const barT = easeOutCubic((sceneElapsed - 0.35) / 0.5);
       const barW = 140 * scale * barT;
-      const barY = startY + lines.length * lineH - 12 * scale;
+      const barY = cy + 92 * scale;
       drawRoundedRect(ctx, cx - barW / 2, barY, Math.max(4, barW), 6 * scale, 3 * scale);
       ctx.fillStyle = theme.primary;
       ctx.fill();
@@ -297,6 +1285,7 @@ export function renderMotionFrame({
         const subSize = Math.round((isPortrait ? 24 : 26) * scale);
         ctx.font = `500 ${subSize}px ${FONT_STACK}`;
         ctx.fillStyle = theme.textMuted;
+        ctx.textAlign = "center";
         const subLines = wrapText(ctx, scene.subtitle, contentMaxW * 0.9, 2);
         ctx.save();
         ctx.globalAlpha *= subT;

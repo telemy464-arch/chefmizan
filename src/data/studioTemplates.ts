@@ -8,7 +8,36 @@ export type SceneTemplateType =
   | "checklist"
   | "quote-spotlight"
   | "timeline-steps"
-  | "cta-outro";
+  | "cta-outro"
+  // 19 User-Requested Motion Effects & Pro Templates
+  | "orbit-effect"
+  | "chat-takeover"
+  | "frame-escape"
+  | "snap-zoom"
+  | "checklist-pop"
+  | "headline-stack"
+  | "zoom-portal"
+  | "growth-curve"
+  | "studio-reveal"
+  | "b-roll-overlay"
+  | "paper-cutout"
+  | "dolly-zoom"
+  | "magazine-cover"
+  | "liquid-glass"
+  | "zoom-through-cut"
+  | "green-screen"
+  | "frame-break"
+  | "digital-zoom"
+  | "phone-mockup";
+
+export type TextEffectType =
+  | "none"
+  | "quick-text-branding"
+  | "bouncing-title-block"
+  | "cinematic-text-lines"
+  | "fast-bounce-stomp"
+  | "word-by-word-pop"
+  | "glitch-typewriter";
 
 export type AspectRatio = "16:9" | "9:16" | "1:1";
 
@@ -17,6 +46,7 @@ export type AnimationPace = "standard" | "energetic" | "caption-focus";
 export interface StudioScene {
   id: string;
   template: SceneTemplateType;
+  textEffect?: TextEffectType;
   altTemplate?: SceneTemplateType;
   codexId?: string;
   duration: number; // seconds
@@ -34,6 +64,58 @@ export interface StudioScene {
   showMainAnimation?: boolean;
   spokenWords?: { index: number; start: number; end: number; word: string }[];
 }
+
+export interface TextEffectMeta {
+  id: TextEffectType;
+  name: string;
+  bnLabel: string;
+  desc: string;
+}
+
+export const TEXT_EFFECT_CATALOG: TextEffectMeta[] = [
+  {
+    id: "none",
+    name: "Default Clean",
+    bnLabel: "সাধারণ ক্লিন",
+    desc: "স্ট্যান্ডার্ড স্মুথ ফেড-ইন টেক্সট",
+  },
+  {
+    id: "quick-text-branding",
+    name: "Quick Text Branding",
+    bnLabel: "কুইক টেক্সট ব্র্যান্ডিং",
+    desc: "স্লিক কালার বার সুইপ ও ব্র্যান্ড রিভিল",
+  },
+  {
+    id: "bouncing-title-block",
+    name: "Bouncing Title Block",
+    bnLabel: "বাউন্সিং টাইটেল ব্লক",
+    desc: "ইলাস্টিক স্প্রিং বাউন্স সহ হাইলাইট ব্লক",
+  },
+  {
+    id: "cinematic-text-lines",
+    name: "Cinematic Text Lines",
+    bnLabel: "সিনেমাটিক টেক্সট লাইন",
+    desc: "উপরে-নিচে এক্সপ্যান্ডিং সিনেমাটিক লাইন রিভিল",
+  },
+  {
+    id: "fast-bounce-stomp",
+    name: "Fast Bounce Stomp",
+    bnLabel: "ফাস্ট বাউন্স স্টম্প",
+    desc: "পাঞ্চি স্টম্প স্কেল বাউন্স এনার্জি ইফেক্ট",
+  },
+  {
+    id: "word-by-word-pop",
+    name: "Word-by-Word Pop",
+    bnLabel: "ওয়ার্ড-বাই-ওয়ার্ড পপ",
+    desc: "প্রতিটি শব্দ আলাদা করে পপ ও হাইলাইট",
+  },
+  {
+    id: "glitch-typewriter",
+    name: "Glitch Typewriter",
+    bnLabel: "গ্লিচ টাইপরাইটার",
+    desc: "প্রোগ্রেসিভ টাইপ ও কাইনেটিক গ্লিচ ফ্ল্যাশ",
+  },
+];
 
 export interface StudioTheme {
   id: string;
@@ -228,20 +310,43 @@ export const STUDIO_THEMES: StudioTheme[] = [
 export interface TemplateMeta {
   id: SceneTemplateType;
   label: string;
+  category: "Pro Effects" | "Camera & Zoom" | "Editorial & UI" | "Core SaaS";
   shortDesc: string;
 }
 
 export const TEMPLATE_CATALOG: TemplateMeta[] = [
-  { id: "hero-title", label: "Hero Title Reveal", shortDesc: "Cinematic SaaS opener with badge & kinetic headline" },
-  { id: "kinetic-text", label: "Kinetic Typography", shortDesc: "Word-by-word punchy animated text highlight" },
-  { id: "stat-counter", label: "Animated Stat Counter", shortDesc: "Big live-counting metric with growth pill" },
-  { id: "feature-cards", label: "3-Card Feature Bento", shortDesc: "Staggered glass cards for key highlights" },
-  { id: "bar-chart", label: "Data Bar Chart", shortDesc: "Smoothly growing analytics comparison bars" },
-  { id: "comparison", label: "Before vs After Split", shortDesc: "Two-column contrast panel for problem/solution" },
-  { id: "checklist", label: "Animated Checklist", shortDesc: "Sequential check-off list for steps or benefits" },
-  { id: "quote-spotlight", label: "Quote Spotlight", shortDesc: "Editorial callout card with glowing accent rail" },
-  { id: "timeline-steps", label: "3-Step Process Flow", shortDesc: "Connected numbered milestone timeline" },
-  { id: "cta-outro", label: "Viral CTA Outro", shortDesc: "Pulsing subscribe/visit call-to-action closing" },
+  // === 19 USER-REQUESTED PRO EFFECTS & TEMPLATES ===
+  { id: "orbit-effect", label: "Orbit Effect", category: "Pro Effects", shortDesc: "Glowing revolving orbit nodes around center" },
+  { id: "chat-takeover", label: "Chat Takeover", category: "Editorial & UI", shortDesc: "Full-screen popping AI / WhatsApp chat bubbles" },
+  { id: "frame-escape", label: "Frame Escape", category: "Pro Effects", shortDesc: "Subject card breaking out of a glowing frame" },
+  { id: "snap-zoom", label: "Snap Zoom", category: "Camera & Zoom", shortDesc: "Punchy fast ease-out snap zoom impact" },
+  { id: "checklist-pop", label: "Checklist Pop", category: "Pro Effects", shortDesc: "Bouncy sequential pop-in checklist cards" },
+  { id: "headline-stack", label: "Headline Stack", category: "Editorial & UI", shortDesc: "Bold 3-tier slamming kinetic headline bars" },
+  { id: "zoom-portal", label: "Zoom Portal", category: "Camera & Zoom", shortDesc: "Expanding glowing portal tunnel rings" },
+  { id: "growth-curve", label: "Growth Curve", category: "Pro Effects", shortDesc: "Animated exponential Bezier growth curve" },
+  { id: "studio-reveal", label: "Studio Reveal", category: "Pro Effects", shortDesc: "Dual cinematic shutter sweep with light flare" },
+  { id: "b-roll-overlay", label: "B-roll Overlay", category: "Editorial & UI", shortDesc: "Framed B-roll image overlay + lower third" },
+  { id: "paper-cutout", label: "Paper Cutout", category: "Editorial & UI", shortDesc: "Layered tactile paper cutout card with tilt" },
+  { id: "dolly-zoom", label: "Dolly Zoom", category: "Camera & Zoom", shortDesc: "Vertigo opposing bg/foreground depth zoom" },
+  { id: "magazine-cover", label: "Magazine Cover", category: "Editorial & UI", shortDesc: "Bold editorial magazine cover masthead layout" },
+  { id: "liquid-glass", label: "Liquid Glass", category: "Pro Effects", shortDesc: "Frosted glassmorphism card with liquid sheen" },
+  { id: "zoom-through-cut", label: "Zoom Through Cut", category: "Camera & Zoom", shortDesc: "Hyper-zoom punch-through cut transition" },
+  { id: "green-screen", label: "Green Screen", category: "Pro Effects", shortDesc: "Chroma-key #00b140 background for editing" },
+  { id: "frame-break", label: "Frame Break", category: "Pro Effects", shortDesc: "Splitting frame brackets bursting outward" },
+  { id: "digital-zoom", label: "Digital Zoom", category: "Camera & Zoom", shortDesc: "Camera HUD viewfinder + digital step zoom" },
+  { id: "phone-mockup", label: "Phone Mockup", category: "Editorial & UI", shortDesc: "Floating smartphone bezel with live UI card" },
+
+  // === CORE 10 SAAS TEMPLATES ===
+  { id: "hero-title", label: "Hero Title Reveal", category: "Core SaaS", shortDesc: "Cinematic SaaS opener with badge & kinetic headline" },
+  { id: "kinetic-text", label: "Kinetic Typography", category: "Core SaaS", shortDesc: "Word-by-word punchy animated text highlight" },
+  { id: "stat-counter", label: "Animated Stat Counter", category: "Core SaaS", shortDesc: "Big live-counting metric with growth pill" },
+  { id: "feature-cards", label: "3-Card Feature Bento", category: "Core SaaS", shortDesc: "Staggered glass cards for key highlights" },
+  { id: "bar-chart", label: "Data Bar Chart", category: "Core SaaS", shortDesc: "Smoothly growing analytics comparison bars" },
+  { id: "comparison", label: "Before vs After Split", category: "Core SaaS", shortDesc: "Two-column contrast panel for problem/solution" },
+  { id: "checklist", label: "Animated Checklist", category: "Core SaaS", shortDesc: "Sequential check-off list for steps or benefits" },
+  { id: "quote-spotlight", label: "Quote Spotlight", category: "Core SaaS", shortDesc: "Editorial callout card with glowing accent rail" },
+  { id: "timeline-steps", label: "3-Step Process Flow", category: "Core SaaS", shortDesc: "Connected numbered milestone timeline" },
+  { id: "cta-outro", label: "Viral CTA Outro", category: "Core SaaS", shortDesc: "Pulsing subscribe/visit call-to-action closing" },
 ];
 
 export const ASPECT_DIMENSIONS: Record<AspectRatio, { width: number; height: number; label: string }> = {
@@ -255,61 +360,65 @@ export const SAMPLE_SCRIPTS = {
 আগে একটি এক্সপ্লেইনার ভিডিও বানাতে ঘণ্টার পর ঘণ্টা এডিটিং করতে হতো।
 এখন শুধু আপনার স্ক্রিপ্ট আর ভয়েস দিন — AI নিজেই বানাবে সব অ্যানিমেটেড সিন।
 ৯৫% সময় বাঁচবে, কোনো ওয়াটারমার্ক নেই, আর সরাসরি ব্রাউজার থেকেই HD ভিডিও ডাউনলোড!
-কী কী থাকছে? ৮টি প্রিমিয়াম ভিজ্যুয়াল স্টাইল, ১০টি অ্যানিমেশন টেমপ্লেট, এবং লাইভ টাইমলাইন সিঙ্ক।
+কী কী থাকছে? ১৯টি প্রো মোশন ইফেক্ট, ৬টি টেক্সট অ্যানিমেশন, এবং ক্যাপকাট স্টাইল টাইমলাইন।
 আজই ট্রাই করুন Chef Mizan Video Studio — আর কন্টেন্ট বানান ১০ গুণ দ্রুত!`,
   en: `Turn Any Script Into Studio-Grade Motion Graphics in Seconds!
 Traditional video editing takes 5+ hours of keyframing and expensive software.
 With Chef Mizan Video Studio, just paste your script and upload or record your voiceover.
-Choose from 8 visual styles and 10 animated SaaS templates: Stat Counters, Bar Charts, and Kinetic Text.
-Sync every scene on the live timeline and export HD video directly from your browser — 100% Free!
+Choose from 19 Pro Motion Effects, 6 Text Animations, and a CapCut-style multi-track timeline.
+Sync every clip on the live timeline and export HD video directly from your browser — 100% Free!
 Start creating high-retention YouTube Shorts and explainers today at chefmizan.cyou!`,
 };
 
 export const DEFAULT_INITIAL_SCENES: StudioScene[] = [
   {
     id: "scene-init-1",
-    template: "hero-title",
+    template: "studio-reveal",
+    textEffect: "quick-text-branding",
     duration: 4.5,
     badge: "CHEF MIZAN STUDIO • 100% FREE",
     headline: "স্ক্রিপ্ট দাও। অ্যানিমেটেড ভিডিও নাও।",
     subtitle: "শুধু লেখা আর ভয়েস দিন — ব্রাউজারেই তৈরি হবে প্রফেশনাল মোশন গ্রাফিক্স!",
+    showMainAnimation: true,
   },
   {
     id: "scene-init-2",
-    template: "stat-counter",
+    template: "growth-curve",
+    textEffect: "bouncing-title-block",
     duration: 4.0,
     badge: "SPEED BOOST",
     headline: "কন্টেন্ট তৈরি হবে ১০ গুণ দ্রুত",
     statValue: "95%",
     statLabel: "সময় সাশ্রয় • কোনো এডিটিং অভিজ্ঞতা ছাড়াই",
+    showMainAnimation: true,
   },
   {
     id: "scene-init-3",
-    template: "feature-cards",
+    template: "orbit-effect",
+    textEffect: "word-by-word-pop",
     duration: 5.0,
-    badge: "PREMIUM TEMPLATES",
-    headline: "এক স্টুডিওতেই সব প্রফেশনাল ফিচার",
+    badge: "19 PRO EFFECTS",
+    headline: "এক স্টুডিওতেই সব প্রফেশনাল ইফেক্ট",
     items: [
-      "৮টি প্রিমিয়াম ভিজ্যুয়াল স্টাইল ও ১০টি সিন লেআউট",
-      "Cloudflare ফ্রি AI সিন জেনারেটর",
-      "সরাসরি ব্রাউজার থেকে ফ্রি HD ডাউনলোড",
+      "Orbit • Liquid Glass • Phone Mockup",
+      "Chat Takeover • Dolly Zoom • Portal",
+      "৬টি কাস্টম টেক্সট ইফেক্ট + ফ্রি HD এক্সপোর্ট",
     ],
+    showMainAnimation: true,
   },
   {
     id: "scene-init-4",
     template: "cta-outro",
+    textEffect: "fast-bounce-stomp",
     duration: 4.0,
     badge: "START FREE TODAY",
     headline: "আজই আপনার প্রথম ভিডিও বানান!",
     subtitle: "Chef Mizan • AI Video SaaS Studio",
     ctaText: "chefmizan.cyou",
+    showMainAnimation: true,
   },
 ];
 
-/**
- * Built-in zero-key smart parser that turns any Bengali or English script into
- * varied, balanced animated SaaS motion graphics scenes immediately.
- */
 export function autoGenerateScenesFromScript(
   script: string,
   totalAudioDuration?: number,
@@ -334,27 +443,37 @@ export function autoGenerateScenesFromScript(
 
   const middleTemplates: SceneTemplateType[] =
     pace === "caption-focus"
-      ? ["kinetic-text", "quote-spotlight", "kinetic-text", "stat-counter"]
+      ? ["liquid-glass", "paper-cutout", "headline-stack", "stat-counter", "quote-spotlight"]
       : pace === "energetic"
         ? [
-            "kinetic-text",
-            "stat-counter",
-            "feature-cards",
-            "bar-chart",
-            "comparison",
-            "checklist",
-            "timeline-steps",
+            "snap-zoom",
+            "orbit-effect",
+            "chat-takeover",
+            "growth-curve",
+            "zoom-portal",
+            "phone-mockup",
+            "checklist-pop",
+            "frame-break",
           ]
         : [
-            "kinetic-text",
-            "stat-counter",
-            "feature-cards",
-            "comparison",
-            "bar-chart",
-            "checklist",
-            "timeline-steps",
-            "quote-spotlight",
+            "orbit-effect",
+            "growth-curve",
+            "chat-takeover",
+            "liquid-glass",
+            "checklist-pop",
+            "phone-mockup",
+            "magazine-cover",
+            "dolly-zoom",
           ];
+
+  const textEffectsCycle: TextEffectType[] = [
+    "quick-text-branding",
+    "word-by-word-pop",
+    "bouncing-title-block",
+    "cinematic-text-lines",
+    "fast-bounce-stomp",
+    "glitch-typewriter",
+  ];
 
   const paceMultiplier = pace === "energetic" ? 0.85 : pace === "caption-focus" ? 1.05 : 1.0;
 
@@ -362,17 +481,15 @@ export function autoGenerateScenesFromScript(
     const id = `scene-${Date.now()}-${idx}`;
     const isFirst = idx === 0;
     const isLast = idx === chunks.length - 1 && chunks.length > 1;
-
-    // Detect English or Bengali digits for stat-counter
     const numMatch = text.match(/([\d০-৯]+(?:\.[\d০-৯]+)?\s*(?:%|x|X|K|M|B|\+|গুণ|লাখ|কোটি|মিনিট|বছর)?)/);
 
     let template: SceneTemplateType = "kinetic-text";
     if (isFirst) {
-      template = "hero-title";
+      template = "studio-reveal";
     } else if (isLast) {
       template = "cta-outro";
     } else if (numMatch && idx % 2 === 1) {
-      template = "stat-counter";
+      template = "growth-curve";
     } else {
       template = middleTemplates[(idx - 1) % middleTemplates.length];
     }
@@ -385,90 +502,29 @@ export function autoGenerateScenesFromScript(
     const splitParts = text.split(/[—–:|]/).map((s) => s.trim()).filter(Boolean);
     const headline = splitParts[0] || text;
     const subtitle = splitParts.slice(1).join(" • ") || undefined;
+    const textEffect = textEffectsCycle[idx % textEffectsCycle.length];
 
-    if (template === "stat-counter") {
-      return {
-        id,
-        template,
-        duration: baseDuration,
-        badge: "KEY METRIC",
-        headline,
-        statValue: numMatch ? numMatch[1].trim() : "100%",
-        statLabel: subtitle || text,
-      };
-    }
-
-    if (template === "feature-cards" || template === "checklist" || template === "timeline-steps") {
-      const commaItems = text
-        .split(/[,،•;]/)
-        .map((s) => s.trim())
-        .filter((s) => s.length > 2);
-      return {
-        id,
-        template,
-        duration: baseDuration,
-        badge:
-          template === "checklist"
-            ? "CHECKLIST"
-            : template === "timeline-steps"
-              ? "WORKFLOW"
-              : "HIGHLIGHTS",
-        headline: commaItems.length >= 2 ? commaItems[0] : headline,
-        items:
-          commaItems.length >= 2
-            ? commaItems.slice(0, 3)
-            : [headline, subtitle || "Fast & Automated", "Studio Quality Output"],
-      };
-    }
-
-    if (template === "bar-chart") {
-      return {
-        id,
-        template,
-        duration: baseDuration,
-        badge: "GROWTH ANALYTICS",
-        headline,
-        subtitle,
-        chartData: [
-          { label: "Manual", value: 25 },
-          { label: "Basic", value: 55 },
-          { label: "AI Studio", value: 96 },
-        ],
-      };
-    }
-
-    if (template === "comparison") {
-      return {
-        id,
-        template,
-        duration: baseDuration,
-        badge: "BEFORE VS AFTER",
-        headline,
-        leftTitle: "আগে (Traditional)",
-        rightTitle: "এখন (AI Studio)",
-        items: [subtitle || "ঘণ্টার পর ঘণ্টা ম্যানুয়াল এডিটিং", "১ ক্লিকেই প্রফেশনাল মোশন গ্রাফিক্স"],
-      };
-    }
-
-    if (template === "cta-outro") {
-      return {
-        id,
-        template,
-        duration: Math.max(3.5, baseDuration),
-        badge: "GET STARTED FREE",
-        headline,
-        subtitle: subtitle || "Create Unlimited Animated Videos",
-        ctaText: "chefmizan.cyou",
-      };
-    }
+    const commaItems = text
+      .split(/[,،•;]/)
+      .map((s) => s.trim())
+      .filter((s) => s.length > 2);
 
     return {
       id,
       template,
+      textEffect,
       duration: baseDuration,
-      badge: isFirst ? "FEATURED STORY" : `SCENE 0${idx + 1}`,
+      badge: isFirst ? "CHEF MIZAN STUDIO" : `SCENE 0${idx + 1}`,
       headline,
       subtitle,
+      statValue: numMatch ? numMatch[1].trim() : "95%",
+      statLabel: subtitle || text,
+      items:
+        commaItems.length >= 2
+          ? commaItems.slice(0, 3)
+          : [headline, subtitle || "Fast & Automated", "Studio Quality Output"],
+      ctaText: isLast ? "chefmizan.cyou" : undefined,
+      showMainAnimation: true,
     };
   });
 

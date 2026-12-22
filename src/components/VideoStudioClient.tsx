@@ -46,6 +46,7 @@ import {
 import {
   StudioScene,
   SceneTemplateType,
+  TextEffectType,
   AspectRatio,
   AnimationPace,
   StudioTheme,
@@ -57,6 +58,7 @@ import {
   autoGenerateScenesFromScript,
 } from "@/data/studioTemplates";
 import { renderMotionFrame } from "@/lib/motionCanvasRenderer";
+import CapCutEditorWorkspace from "@/components/CapCutEditorWorkspace";
 import {
   buildWordList,
   buildDirectorPrompt,
@@ -906,19 +908,55 @@ export default function VideoStudioClient({
     updateSelectedScene({ template: TEMPLATE_CATALOG[nextIdx].id });
   };
 
-  const handleAddScene = () => {
+  const handleAddSceneWithTemplate = (template: SceneTemplateType = "orbit-effect") => {
     const newScene: StudioScene = {
       id: `scene-${Date.now()}`,
-      template: "kinetic-text",
+      template,
+      textEffect: "quick-text-branding",
       duration: 4.0,
-      badge: `SCENE 0${scenes.length + 1}`,
-      headline: "নতুন অ্যানিমেটেড সিন",
-      subtitle: "কাস্টমাইজ করুন আপনার পছন্দমতো",
+      badge: `CLIP 0${scenes.length + 1}`,
+      headline: "নতুন অ্যানিমেটেড ক্লিপ",
+      subtitle: "আপনার পছন্দমতো টেক্সট ও ইফেক্ট কাস্টমাইজ করুন",
       items: ["পয়েন্ট ১", "পয়েন্ট ২", "পয়েন্ট ৩"],
       showMainAnimation: true,
     };
     setScenes((prev) => [...prev, newScene]);
     setSelectedSceneId(newScene.id);
+  };
+
+  const applyTextEffectToAll = (effect: TextEffectType) => {
+    setScenes((prev) => prev.map((s) => ({ ...s, textEffect: effect })));
+    setStatusBanner({
+      type: "ok",
+      text: `সব ${scenes.length}টি ক্লিপে টেক্সট অ্যানিমেশন ইফেক্ট অ্যাপ্লাই করা হয়েছে!`,
+    });
+  };
+
+  const handleSplitSelectedScene = () => {
+    if (!selectedScene) return;
+    const halfDur = Math.max(1.5, Math.round((selectedScene.duration / 2) * 10) / 10);
+    const words = selectedScene.spokenWords || [];
+    const mid = Math.ceil(words.length / 2);
+    const firstPart: StudioScene = {
+      ...selectedScene,
+      duration: halfDur,
+      spokenWords: words.length > 1 ? words.slice(0, mid) : words,
+    };
+    const secondPart: StudioScene = {
+      ...selectedScene,
+      id: `scene-split-${Date.now()}`,
+      duration: halfDur,
+      spokenWords: words.length > 1 ? words.slice(mid) : words,
+    };
+    const idx = scenes.findIndex((s) => s.id === selectedScene.id);
+    const next = [...scenes];
+    next.splice(idx, 1, firstPart, secondPart);
+    setScenes(next);
+    setSelectedSceneId(secondPart.id);
+    setStatusBanner({
+      type: "ok",
+      text: `ক্লিপ #${idx + 1} দুটি ভাগে স্প্লিট করা হয়েছে!`,
+    });
   };
 
   const handleDuplicateScene = () => {
@@ -2044,483 +2082,49 @@ export default function VideoStudioClient({
         )}
 
         {/* ================================================================
-            STEP 4: এডিট — EXACT 3-COLUMN STUDIO LAYOUT (Screenshots 5 & 6!)
+            STEP 4: এডিট — LIVE CAPCUT-STYLE MULTI-TRACK VIDEO EDITOR
             ================================================================ */}
-        {activeStep === 4 && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            {/* LEFT COLUMN: VERTICAL SCENE LIST */}
-            <aside className="lg:col-span-3 bg-[#081914] border border-[#17352b] rounded-2xl p-3 space-y-2 max-h-[78vh] overflow-y-auto">
-              <div className="flex items-center justify-between px-1 pb-2 border-b border-[#163329]">
-                <span className="text-xs font-bold text-slate-300">
-                  সব সিন ({scenes.length})
-                </span>
-                <button
-                  type="button"
-                  onClick={handleAddScene}
-                  className="px-2 py-1 rounded-lg bg-[#0f2920] hover:bg-[#d4e82a] text-[#d4e82a] hover:text-[#05140f] text-[11px] font-bold inline-flex items-center gap-1 transition"
-                >
-                  <Plus className="w-3 h-3" /> নতুন
-                </button>
-              </div>
-
-              {sceneTimeline.map(({ scene, start }, idx) => {
-                const isSel = scene.id === selectedScene?.id;
-                const spokenPreview =
-                  scene.spokenWords && scene.spokenWords.length > 0
-                    ? scene.spokenWords.map((w) => w.word).join(" ")
-                    : scene.headline;
-
-                return (
-                  <button
-                    key={scene.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedSceneId(scene.id);
-                      handleScrub(start + 0.5);
-                    }}
-                    className={`w-full text-left p-3 rounded-xl border transition ${
-                      isSel
-                        ? "bg-[#112d23] border-white/80 shadow-md"
-                        : "bg-[#061510] border-[#163329] hover:border-[#2a5948]"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <div className="flex items-center gap-1.5">
-                        <span
-                          className={`w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center ${
-                            isSel
-                              ? "bg-[#d4e82a] text-[#05140f]"
-                              : "bg-[#123025] text-slate-300"
-                          }`}
-                        >
-                          {idx + 1}
-                        </span>
-                        <span className="text-[11px] font-bold text-slate-300">
-                          {getSceneTypeTagBn(scene.template, idx)}
-                        </span>
-                      </div>
-                      <span className="text-[11px] font-mono text-slate-400">
-                        {formatTime(start)}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-200 line-clamp-2 leading-snug">
-                      {spokenPreview}
-                    </p>
-                  </button>
-                );
-              })}
-            </aside>
-
-            {/* CENTER COLUMN: HD CANVAS PREVIEW + SCRUBBER + RANDOMIZE + CAPTIONS */}
-            <section className="lg:col-span-6 space-y-4">
-              <div className="bg-[#061510] border border-[#17352b] rounded-2xl p-4 flex items-center justify-center relative min-h-[440px]">
-                <canvas
-                  ref={canvasRef}
-                  width={dimensions.width}
-                  height={dimensions.height}
-                  onClick={togglePlayback}
-                  className={`rounded-2xl shadow-2xl bg-black cursor-pointer ${
-                    aspectRatio === "9:16"
-                      ? "max-h-[490px] w-auto"
-                      : aspectRatio === "1:1"
-                        ? "max-h-[450px] w-auto"
-                        : "w-full h-auto max-h-[440px]"
-                  }`}
-                />
-                {!isPlaying && (
-                  <button
-                    type="button"
-                    onClick={togglePlayback}
-                    aria-label="Play preview"
-                    className="absolute w-14 h-14 rounded-full bg-white/90 hover:bg-[#d4e82a] text-[#05140f] flex items-center justify-center shadow-2xl transition hover:scale-105"
-                  >
-                    <Play className="w-6 h-6 fill-current ml-1" />
-                  </button>
-                )}
-              </div>
-
-              {/* Scrubber & Voice Sync Row (Screenshot 5) */}
-              <div className="bg-[#091c16] border border-[#19382e] rounded-2xl px-4 py-3 flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={togglePlayback}
-                  className="w-9 h-9 rounded-full bg-white hover:bg-[#d4e82a] text-[#05140f] flex items-center justify-center flex-shrink-0 transition"
-                >
-                  {isPlaying ? (
-                    <Pause className="w-4 h-4 fill-current" />
-                  ) : (
-                    <Play className="w-4 h-4 fill-current ml-0.5" />
-                  )}
-                </button>
-
-                <input
-                  type="range"
-                  min={0}
-                  max={Math.max(0.1, totalDuration)}
-                  step={0.05}
-                  value={Math.min(currentTime, totalDuration)}
-                  onChange={(e) => handleScrub(parseFloat(e.target.value))}
-                  className="flex-1 accent-[#d4e82a] cursor-pointer"
-                />
-
-                <span className="text-xs font-mono text-slate-300 flex-shrink-0">
-                  {formatTime(currentTime)} / {formatTime(totalDuration)}
-                </span>
-
-                <button
-                  type="button"
-                  onClick={handleSyncToAudio}
-                  className="px-3 py-1.5 rounded-lg bg-[#0d241c] hover:bg-[#173c30] border border-[#1f4438] text-xs font-bold text-slate-200 inline-flex items-center gap-1.5 flex-shrink-0 transition"
-                >
-                  <AudioWaveform className="w-3.5 h-3.5 text-[#d4e82a]" />
-                  <span className="hidden sm:inline">ভয়েস সিঙ্ক</span>
-                </button>
-              </div>
-
-              {/* Randomize Bar (100% Free!) */}
-              <div className="bg-[#091c16] border border-[#19382e] rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
-                <div>
-                  <div className="text-xs font-bold text-white flex items-center gap-2">
-                    <span>অ্যানিমেশন বদলাও</span>
-                    <span className="px-2 py-0.5 rounded-full bg-[#d4e82a] text-[#05140f] text-[10px] font-black">
-                      ফ্রি
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-400">
-                    এক চাপে সব সিনের অ্যানিমেশন নতুনভাবে বদলাও
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleRandomizeAnimations}
-                  className="px-3.5 py-2 rounded-xl bg-[#0d241c] hover:bg-[#d4e82a] border border-[#244c3f] text-xs font-bold text-slate-200 hover:text-[#05140f] inline-flex items-center gap-1.5 transition flex-shrink-0"
-                >
-                  <Shuffle className="w-3.5 h-3.5" />
-                  <span>র‍্যান্ডমাইজ</span>
-                </button>
-              </div>
-
-              {/* Subtitles & Audio Controls Bar */}
-              <div className="bg-[#091c16] border border-[#19382e] rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div className="flex items-center gap-2 text-slate-300">
-                  <Subtitles className="w-4 h-4 text-[#d4e82a]" />
-                  <span>শব্দে-শব্দে সাবটাইটেল:</span>
-                  <strong className={showCaptions ? "text-emerald-300" : "text-slate-500"}>
-                    {showCaptions ? "চালু" : "বন্ধ"}
-                  </strong>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowCaptions((v) => !v)}
-                    className="px-3 py-1 rounded-lg bg-[#0d241c] hover:bg-[#16382c] border border-[#1f4438] font-bold text-[#d4e82a]"
-                  >
-                    {showCaptions ? "বন্ধ করো" : "চালু করো"}
-                  </button>
-                  {audioUrl && (
-                    <button
-                      type="button"
-                      onClick={() => setIsMuted((m) => !m)}
-                      className="px-3 py-1 rounded-lg bg-[#0d241c] hover:bg-[#16382c] border border-[#1f4438] text-slate-200 inline-flex items-center gap-1"
-                    >
-                      {isMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
-                      <span>{isMuted ? "মিউট" : "সাউন্ড চালু"}</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={handleRestart}
-                    className="p-1.5 rounded-lg bg-[#0d241c] border border-[#1f4438] text-slate-300 hover:text-white"
-                    title="শুরু থেকে"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            </section>
-
-            {/* RIGHT COLUMN: INSPECTOR TABS ("সিন N" | "পুরো ভিডিও" — Screenshots 5 & 6!) */}
-            <aside className="lg:col-span-3 bg-[#081914] border border-[#17352b] rounded-2xl p-4 flex flex-col justify-between gap-4 max-h-[78vh]">
-              {/* Top 2 Tabs */}
-              <div className="grid grid-cols-2 gap-1 bg-[#05120e] p-1 rounded-xl border border-[#163329]">
-                <button
-                  type="button"
-                  onClick={() => setRightTab("scene")}
-                  className={`py-2 rounded-lg text-xs font-black transition ${
-                    rightTab === "scene"
-                      ? "bg-white text-[#05140f]"
-                      : "text-slate-400 hover:text-white"
-                  }`}
-                >
-                  সিন {selectedSceneIndex + 1}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRightTab("video")}
-                  className={`py-2 rounded-lg text-xs font-black transition ${
-                    rightTab === "video"
-                      ? "bg-white text-[#05140f]"
-                      : "text-slate-400 hover:text-white"
-                  }`}
-                >
-                  পুরো ভিডিও
-                </button>
-              </div>
-
-              {/* Scrollable Inspector Content */}
-              <div className="flex-1 overflow-y-auto space-y-4 pr-0.5">
-                {rightTab === "scene" && selectedScene && (
-                  <>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-400 mb-1.5">
-                        শিরোনাম
-                      </label>
-                      <input
-                        type="text"
-                        value={selectedScene.headline}
-                        onChange={(e) => updateSelectedScene({ headline: e.target.value })}
-                        className="w-full bg-[#05120e] border border-[#1c3b30] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#d4e82a]"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-400 mb-1.5">
-                        উপরের ছোট লেখা (Badge / Kicker)
-                      </label>
-                      <input
-                        type="text"
-                        value={selectedScene.badge || ""}
-                        onChange={(e) => updateSelectedScene({ badge: e.target.value })}
-                        className="w-full bg-[#05120e] border border-[#1c3b30] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#d4e82a]"
-                      />
-                    </div>
-
-                    {/* Animation Stepper (10 Templates — 100% Free!) */}
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold text-slate-400">
-                          অ্যানিমেশন বদলাও
-                        </span>
-                        <span className="text-[10px] font-bold text-[#d4e82a]">ফ্রি আনলকড</span>
-                      </div>
-                      <div className="flex items-center justify-between gap-2 bg-[#05120e] border border-[#1c3b30] rounded-xl p-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleCycleTemplate(-1)}
-                          className="p-1.5 rounded-lg bg-[#0d241c] hover:bg-[#16382c] text-white"
-                        >
-                          <ChevronLeft className="w-3.5 h-3.5" />
-                        </button>
-                        <span className="text-[11px] font-bold text-white truncate">
-                          {TEMPLATE_CATALOG.find((t) => t.id === selectedScene.template)?.label}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleCycleTemplate(1)}
-                          className="p-1.5 rounded-lg bg-[#0d241c] hover:bg-[#16382c] text-white"
-                        >
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Custom Photo Upload Box (Screenshot 5 — 100% Free!) */}
-                    <div className="bg-[#05120e] border border-[#1c3b30] rounded-xl p-3 space-y-2.5">
-                      <div className="flex items-center justify-between text-[11px] font-bold text-slate-300">
-                        <span className="inline-flex items-center gap-1.5">
-                          <ImageIcon className="w-3.5 h-3.5 text-[#d4e82a]" /> ছবি বসাও
-                        </span>
-                        {selectedScene.imageUrl && (
-                          <button
-                            type="button"
-                            onClick={() => updateSelectedScene({ imageUrl: undefined })}
-                            className="text-rose-400 hover:underline text-[10px]"
-                          >
-                            ছবি সরাও
-                          </button>
-                        )}
-                      </div>
-
-                      <label className="block border border-dashed border-[#244c3f] hover:border-[#d4e82a] rounded-xl p-3 text-center cursor-pointer transition">
-                        <span className="text-xs font-bold text-white block">
-                          {selectedScene.imageUrl ? "নতুন ছবি বদলাও" : "ছবি আপলোড করো"}
-                        </span>
-                        <span className="text-[10px] text-slate-400">
-                          প্রোডাক্ট, স্ক্রিনশট বা যেকোনো ফটো
-                        </span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={handleSceneImageUpload}
-                          className="hidden"
-                        />
-                      </label>
-
-                      {selectedScene.imageUrl && (
-                        <label className="flex items-center justify-between text-[11px] text-slate-300 cursor-pointer pt-1">
-                          <span>মূল অ্যানিমেশন দেখাও</span>
-                          <input
-                            type="checkbox"
-                            checked={selectedScene.showMainAnimation !== false}
-                            onChange={(e) =>
-                              updateSelectedScene({ showMainAnimation: e.target.checked })
-                            }
-                            className="accent-[#d4e82a] w-4 h-4"
-                          />
-                        </label>
-                      )}
-                    </div>
-
-                    {/* Duration & Extra Fields */}
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-400 mb-1">
-                        সিনের সময়: <span className="text-[#d4e82a] font-mono">{selectedScene.duration}s</span>
-                      </label>
-                      <input
-                        type="range"
-                        min={1.5}
-                        max={15}
-                        step={0.5}
-                        value={selectedScene.duration}
-                        onChange={(e) =>
-                          updateSelectedScene({ duration: parseFloat(e.target.value) })
-                        }
-                        className="w-full accent-[#d4e82a]"
-                      />
-                    </div>
-
-                    {selectedScene.template === "stat-counter" && (
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-400 mb-1">
-                          বড় সংখ্যা (যেমন ৯৫%, 10x)
-                        </label>
-                        <input
-                          type="text"
-                          value={selectedScene.statValue || ""}
-                          onChange={(e) => updateSelectedScene({ statValue: e.target.value })}
-                          className="w-full bg-[#05120e] border border-[#1c3b30] rounded-xl px-3 py-2 text-xs text-white font-mono"
-                        />
-                      </div>
-                    )}
-
-                    {/* Scene Order / Duplicate / Delete */}
-                    <div className="flex items-center justify-between pt-2 border-t border-[#163329]">
-                      <div className="flex gap-1">
-                        <button
-                          type="button"
-                          onClick={() => handleMoveScene(-1)}
-                          className="p-1.5 rounded-lg bg-[#0d241c] text-slate-300 hover:text-white"
-                          title="উপরে নাও"
-                        >
-                          <ChevronUp className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleMoveScene(1)}
-                          className="p-1.5 rounded-lg bg-[#0d241c] text-slate-300 hover:text-white"
-                          title="নিচে নাও"
-                        >
-                          <ChevronDown className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleDuplicateScene}
-                          className="p-1.5 rounded-lg bg-[#0d241c] text-slate-300 hover:text-white"
-                          title="ডুপ্লিকেট"
-                        >
-                          <Copy className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={scenes.length <= 1}
-                        onClick={() => handleDeleteScene()}
-                        className="px-2.5 py-1.5 rounded-lg bg-rose-950/50 text-rose-300 hover:bg-rose-600 hover:text-white disabled:opacity-40 text-[11px] font-bold inline-flex items-center gap-1"
-                      >
-                        <Trash2 className="w-3 h-3" /> মুছো
-                      </button>
-                    </div>
-                  </>
-                )}
-
-                {/* WHOLE VIDEO TAB: Live 8-Style Visual Switcher (Screenshot 6!) */}
-                {rightTab === "video" && (
-                  <div className="space-y-4">
-                    <div>
-                      <h3 className="text-xs font-bold text-slate-300 mb-2.5">ভিডিও স্টাইল</h3>
-                      <div className="grid grid-cols-2 gap-2.5">
-                        {STUDIO_THEMES.map((theme) => {
-                          const isSel = theme.id === themeId;
-                          return (
-                            <button
-                              key={theme.id}
-                              type="button"
-                              onClick={() => setThemeId(theme.id)}
-                              className={`rounded-xl overflow-hidden border text-left transition bg-[#05120e] ${
-                                isSel
-                                  ? "border-[#d4e82a] ring-1 ring-[#d4e82a]"
-                                  : "border-[#19382e] hover:border-[#2e6352]"
-                              }`}
-                            >
-                              <div className="relative aspect-[9/12] w-full overflow-hidden">
-                                <StylePreviewArtwork theme={theme} compact />
-                                <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-full bg-[#d4e82a] text-[#05140f] text-[8px] font-black">
-                                  ফ্রি
-                                </span>
-                                {isSel && (
-                                  <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-white text-[#05140f] flex items-center justify-center">
-                                    <Check className="w-2.5 h-2.5 stroke-[3]" />
-                                  </span>
-                                )}
-                              </div>
-                              <div className="p-2 text-[11px] font-bold text-white truncate">
-                                {theme.name}
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-400 mb-1.5">
-                        ভিডিও সাইজ
-                      </label>
-                      <div className="grid grid-cols-3 gap-1.5">
-                        {(["9:16", "16:9", "1:1"] as AspectRatio[]).map((ar) => (
-                          <button
-                            key={ar}
-                            type="button"
-                            onClick={() => setAspectRatio(ar)}
-                            className={`py-1.5 rounded-lg text-xs font-bold border ${
-                              aspectRatio === ar
-                                ? "bg-[#d4e82a] text-[#05140f] border-[#d4e82a]"
-                                : "bg-[#05120e] text-slate-300 border-[#1c3b30]"
-                            }`}
-                          >
-                            {ar}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Sticky Bottom Download CTA (Screenshots 5 & 6) */}
-              <button
-                type="button"
-                onClick={() => {
-                  setIsPlaying(false);
-                  setActiveStep(5);
-                }}
-                className="w-full py-3 rounded-xl bg-[#d4e82a] hover:bg-[#e3f546] text-[#05140f] font-black text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition shadow-lg"
-              >
-                <span>ভিডিও ডাউনলোড করো</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </aside>
-          </div>
+        {activeStep === 4 && selectedScene && (
+          <CapCutEditorWorkspace
+            canvasRef={canvasRef}
+            scenes={scenes}
+            sceneTimeline={sceneTimeline}
+            selectedScene={selectedScene}
+            selectedSceneIndex={selectedSceneIndex}
+            setSelectedSceneId={setSelectedSceneId}
+            totalDuration={totalDuration}
+            currentTime={currentTime}
+            isPlaying={isPlaying}
+            togglePlayback={togglePlayback}
+            handleRestart={handleRestart}
+            handleScrub={handleScrub}
+            aspectRatio={aspectRatio}
+            setAspectRatio={setAspectRatio}
+            themeId={themeId}
+            setThemeId={setThemeId}
+            showCaptions={showCaptions}
+            setShowCaptions={setShowCaptions}
+            audioUrl={audioUrl}
+            audioName={audioName}
+            audioDuration={audioDuration}
+            isMuted={isMuted}
+            setIsMuted={setIsMuted}
+            handleAudioUpload={handleAudioUpload}
+            handleSyncToAudio={handleSyncToAudio}
+            handleRandomizeAnimations={handleRandomizeAnimations}
+            updateSelectedScene={updateSelectedScene}
+            applyTextEffectToAll={applyTextEffectToAll}
+            handleAddSceneWithTemplate={handleAddSceneWithTemplate}
+            handleSplitSelectedScene={handleSplitSelectedScene}
+            handleDuplicateScene={handleDuplicateScene}
+            handleDeleteScene={handleDeleteScene}
+            handleMoveScene={handleMoveScene}
+            handleSceneImageUpload={handleSceneImageUpload}
+            onGoToExport={() => {
+              setIsPlaying(false);
+              setActiveStep(5);
+            }}
+          />
         )}
 
         {/* ================================================================
