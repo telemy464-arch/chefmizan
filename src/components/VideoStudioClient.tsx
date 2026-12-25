@@ -340,9 +340,11 @@ export default function VideoStudioClient({
   const [isTranscribing, setIsTranscribing] = useState<boolean>(false);
   const [syncSource, setSyncSource] = useState<"estimated" | "acoustic" | "whisper">("estimated");
   const [consistentCharacter, setConsistentCharacter] = useState<VisualCharacterType>("creator");
+  const [customAvatarUrl, setCustomAvatarUrl] = useState<string>("");
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioBlobRef = useRef<Blob | null>(null);
+  const customAvatarImgRef = useRef<HTMLImageElement | null>(null);
   const micRecorderRef = useRef<MediaRecorder | null>(null);
   const micChunksRef = useRef<BlobPart[]>([]);
   const recordTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -549,11 +551,83 @@ export default function VideoStudioClient({
         theme: activeTheme,
         brandWatermark: isPro ? brandWatermark.trim() || undefined : "Chef Mizan Pro",
         sceneImage: sceneImg,
+        customAvatarImage: customAvatarImgRef.current,
         showCaptions,
       });
     },
     [getSceneAtTime, dimensions, totalDuration, activeTheme, brandWatermark, showCaptions, isPro]
   );
+
+  // Upload user's own portrait/logo photo as consistent circular Custom Avatar across all scenes
+  const handleCustomAvatarUpload = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = String(reader.result || "");
+        if (!dataUrl) return;
+        setCustomAvatarUrl(dataUrl);
+        setConsistentCharacter("custom");
+        const img = new window.Image();
+        img.src = dataUrl;
+        img.onload = () => {
+          customAvatarImgRef.current = img;
+          setScenes((prev) => prev.map((sc) => ({ ...sc, character: "custom" })));
+          drawAtTime(currentTime);
+        };
+        setStatusBanner({
+          type: "ok",
+          text: "তোমার Custom Photo Avatar পুরো ভিডিওর সব ক্লিপে সেট হয়ে গেছে!",
+        });
+      };
+      reader.readAsDataURL(file);
+    },
+    [currentTime, drawAtTime]
+  );
+
+  const applyCharacterToAll = useCallback((char: VisualCharacterType) => {
+    setConsistentCharacter(char);
+    setScenes((prev) => prev.map((sc) => ({ ...sc, character: char })));
+    setStatusBanner({
+      type: "ok",
+      text: "সব ক্লিপে একই কনসিস্টেন্ট অ্যাভাটার সেট করা হয়েছে!",
+    });
+  }, []);
+
+  // CapCut-style double-click / inspector live subtitle word editor (re-syncs timestamps across that scene)
+  const updateSceneSubtitleText = useCallback(
+    (sceneId: string, newText: string) => {
+      const entry = sceneTimeline.find((e) => e.scene.id === sceneId);
+      const startSec = entry?.start ?? 0;
+      const durSec = entry?.scene.duration ?? 3;
+      const tokens = newText.trim().split(/\s+/).filter(Boolean);
+
+      setScenes((prev) =>
+        prev.map((sc) => {
+          if (sc.id !== sceneId) return sc;
+          if (tokens.length === 0) {
+            return { ...sc, spokenWords: [] };
+          }
+          const perWord = durSec / tokens.length;
+          const updatedWords: TimedWord[] = tokens.map((word, i) => ({
+            index: i + 1,
+            start: Math.round((startSec + i * perWord) * 100) / 100,
+            end: Math.round((startSec + (i + 1) * perWord) * 100) / 100,
+            word,
+          }));
+          return { ...sc, spokenWords: updatedWords };
+        })
+      );
+    },
+    [sceneTimeline]
+  );
+
+  const updateSceneHeadlineById = useCallback((sceneId: string, newHeadline: string) => {
+    setScenes((prev) =>
+      prev.map((sc) => (sc.id === sceneId ? { ...sc, headline: newHeadline } : sc))
+    );
+  }, []);
 
   useEffect(() => {
     if (activeStep === 4 || activeStep === 5) {
@@ -1935,7 +2009,7 @@ export default function VideoStudioClient({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 {[
                   {
                     id: "creator" as VisualCharacterType,
@@ -1976,6 +2050,40 @@ export default function VideoStudioClient({
                     </button>
                   );
                 })}
+
+                {/* Custom Photo Avatar Upload Card */}
+                <label
+                  className={`p-3.5 rounded-xl border text-left flex items-center gap-3 cursor-pointer transition ${
+                    consistentCharacter === "custom"
+                      ? "bg-[#112d23] border-[#d4e82a] shadow-[0_0_0_1px_#d4e82a]"
+                      : "bg-[#061510] border-dashed border-[#2c5c4b] hover:border-[#d4e82a]"
+                  }`}
+                >
+                  {customAvatarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={customAvatarUrl}
+                      alt="Custom Avatar"
+                      className="w-9 h-9 rounded-full object-cover border-2 border-[#d4e82a] flex-shrink-0"
+                    />
+                  ) : (
+                    <span className="text-2xl flex-shrink-0">📸</span>
+                  )}
+                  <div className="min-w-0">
+                    <div className="text-xs sm:text-sm font-bold text-white truncate">
+                      {customAvatarUrl ? "নিজের ছবি (সেট)" : "নিজের ছবি দাও"}
+                    </div>
+                    <div className="text-[11px] text-[#d4e82a]">
+                      Custom Avatar বানাও
+                    </div>
+                  </div>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleCustomAvatarUpload}
+                    className="hidden"
+                  />
+                </label>
               </div>
             </section>
 
@@ -2616,7 +2724,12 @@ export default function VideoStudioClient({
             handleSyncToAudio={handleSyncToAudio}
             handleRandomizeAnimations={handleRandomizeAnimations}
             updateSelectedScene={updateSelectedScene}
+            updateSceneSubtitleText={updateSceneSubtitleText}
+            updateSceneHeadlineById={updateSceneHeadlineById}
             applyTextEffectToAll={applyTextEffectToAll}
+            customAvatarUrl={customAvatarUrl}
+            handleCustomAvatarUpload={handleCustomAvatarUpload}
+            applyCharacterToAll={applyCharacterToAll}
             handleAddSceneWithTemplate={handleAddSceneWithTemplate}
             handleSplitSelectedScene={handleSplitSelectedScene}
             handleDuplicateScene={handleDuplicateScene}

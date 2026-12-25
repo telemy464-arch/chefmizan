@@ -32,6 +32,7 @@ import {
   StudioScene,
   SceneTemplateType,
   TextEffectType,
+  VisualCharacterType,
   AspectRatio,
   STUDIO_THEMES,
   TEMPLATE_CATALOG,
@@ -78,7 +79,12 @@ export interface CapCutEditorWorkspaceProps {
   handleSyncToAudio: () => void;
   handleRandomizeAnimations: () => void;
   updateSelectedScene: (patch: Partial<StudioScene>) => void;
+  updateSceneSubtitleText: (sceneId: string, newText: string) => void;
+  updateSceneHeadlineById: (sceneId: string, newHeadline: string) => void;
   applyTextEffectToAll: (effect: TextEffectType) => void;
+  customAvatarUrl: string;
+  handleCustomAvatarUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  applyCharacterToAll: (char: VisualCharacterType) => void;
   handleAddSceneWithTemplate: (template?: SceneTemplateType) => void;
   handleSplitSelectedScene: () => void;
   handleDuplicateScene: () => void;
@@ -118,7 +124,12 @@ export default function CapCutEditorWorkspace({
   handleSyncToAudio,
   handleRandomizeAnimations,
   updateSelectedScene,
+  updateSceneSubtitleText,
+  updateSceneHeadlineById,
   applyTextEffectToAll,
+  customAvatarUrl,
+  handleCustomAvatarUpload,
+  applyCharacterToAll,
   handleAddSceneWithTemplate,
   handleSplitSelectedScene,
   handleDuplicateScene,
@@ -132,6 +143,11 @@ export default function CapCutEditorWorkspace({
   const [leftTab, setLeftTab] = useState<"effects" | "text" | "styles" | "media">("effects");
   const [effectSearch, setEffectSearch] = useState("");
   const [effectCategory, setEffectCategory] = useState<string>("All");
+  const [editingSubSceneId, setEditingSubSceneId] = useState<string | null>(null);
+  const [editingSubDraft, setEditingSubDraft] = useState<string>("");
+  const [editingClipSceneId, setEditingClipSceneId] = useState<string | null>(null);
+  const [editingClipDraft, setEditingClipDraft] = useState<string>("");
+  const [monitorEditOpen, setMonitorEditOpen] = useState<boolean>(false);
 
   const dimensions = ASPECT_DIMENSIONS[aspectRatio];
 
@@ -517,13 +533,19 @@ export default function CapCutEditorWorkspace({
             </div>
           </div>
 
-          {/* Cinema Canvas Viewport */}
+          {/* Cinema Canvas Viewport (Double-click to edit text & subtitle inline like CapCut!) */}
           <div className="flex-1 bg-[#030a08] border border-[#143026] rounded-xl p-2 flex items-center justify-center relative min-h-[340px]">
             <canvas
               ref={canvasRef}
               width={dimensions.width}
               height={dimensions.height}
               onClick={togglePlayback}
+              onDoubleClick={(e) => {
+                e.stopPropagation();
+                if (isPlaying) togglePlayback();
+                setMonitorEditOpen(true);
+              }}
+              title="সিঙ্গেল ক্লিক = প্লে/পজ • ডাবল-ক্লিক = টেক্সট ও সাবটাইটেল এডিট"
               className={`rounded-xl shadow-2xl bg-black cursor-pointer ${
                 aspectRatio === "9:16"
                   ? "max-h-[410px] w-auto"
@@ -532,7 +554,7 @@ export default function CapCutEditorWorkspace({
                     : "w-full h-auto max-h-[390px]"
               }`}
             />
-            {!isPlaying && (
+            {!isPlaying && !monitorEditOpen && (
               <button
                 type="button"
                 onClick={togglePlayback}
@@ -541,6 +563,52 @@ export default function CapCutEditorWorkspace({
               >
                 <Play className="w-5 h-5 fill-current ml-0.5" />
               </button>
+            )}
+
+            {/* Quick CapCut-style Double-Click Inline Editor Overlay */}
+            {monitorEditOpen && selectedScene && (
+              <div className="absolute inset-x-3 bottom-3 bg-[#071812]/95 backdrop-blur-md border border-[#d4e82a]/70 rounded-xl p-3 space-y-2 shadow-2xl z-20">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-black text-[#d4e82a]">
+                    ✏️ ক্লিপ #{selectedSceneIndex + 1} ইনলাইন এডিট (CapCut মোড)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setMonitorEditOpen(false)}
+                    className="px-2 py-0.5 rounded bg-[#d4e82a] text-[#05140f] text-[10px] font-black"
+                  >
+                    সেভ / বন্ধ
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[9px] font-bold text-slate-400 mb-0.5">
+                      স্ক্রিন হেডলাইন (Text Frame)
+                    </label>
+                    <input
+                      type="text"
+                      value={selectedScene.headline}
+                      onChange={(e) => updateSelectedScene({ headline: e.target.value })}
+                      className="w-full bg-[#040e0b] border border-[#1f4438] rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#d4e82a]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[9px] font-bold text-sky-300 mb-0.5">
+                      নিচের সাবটাইটেল (Word-by-Word)
+                    </label>
+                    <input
+                      type="text"
+                      value={
+                        selectedScene.spokenWords && selectedScene.spokenWords.length > 0
+                          ? selectedScene.spokenWords.map((w) => w.word).join(" ")
+                          : selectedScene.headline
+                      }
+                      onChange={(e) => updateSceneSubtitleText(selectedScene.id, e.target.value)}
+                      className="w-full bg-[#040e0b] border border-sky-500/40 rounded-lg px-2.5 py-1.5 text-xs text-sky-100 focus:outline-none focus:border-sky-400"
+                    />
+                  </div>
+                </div>
+              </div>
             )}
           </div>
 
@@ -658,13 +726,30 @@ export default function CapCutEditorWorkspace({
             <div className="flex-1 overflow-y-auto space-y-3 pr-0.5">
               <div>
                 <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
-                  শিরোনাম (Headline)
+                  শিরোনাম (Text Frame Headline)
                 </label>
                 <input
                   type="text"
                   value={selectedScene.headline}
                   onChange={(e) => updateSelectedScene({ headline: e.target.value })}
                   className="w-full bg-[#05120e] border border-[#1c3b30] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#d4e82a]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-sky-300 uppercase mb-1">
+                  💬 নিচের সাবটাইটেল (Word-by-Word এডিট)
+                </label>
+                <textarea
+                  rows={2}
+                  value={
+                    selectedScene.spokenWords && selectedScene.spokenWords.length > 0
+                      ? selectedScene.spokenWords.map((w) => w.word).join(" ")
+                      : selectedScene.headline
+                  }
+                  onChange={(e) => updateSceneSubtitleText(selectedScene.id, e.target.value)}
+                  placeholder="ভুল বানান থাকলে এখানে অথবা টাইমলাইনে ডাবল-ক্লিক করে ঠিক করো..."
+                  className="w-full bg-[#05120e] border border-sky-500/40 rounded-xl px-3 py-2 text-xs text-sky-100 focus:outline-none focus:border-sky-400"
                 />
               </div>
 
@@ -746,11 +831,51 @@ export default function CapCutEditorWorkspace({
                 </select>
               </div>
 
-              {/* Visual Character Picker */}
-              <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">
-                  ভিজ্যুয়াল ক্যারেক্টার (অ্যানিমেটেড মাসকট)
+              {/* Visual Character & Custom Photo Avatar Picker */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase">
+                    ভিজ্যুয়াল অ্যাভাটার / ক্যারেক্টার
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => applyCharacterToAll(selectedScene.character || "creator")}
+                    className="text-[9px] font-bold text-[#d4e82a] hover:underline"
+                  >
+                    সব ক্লিপে বসাও
+                  </button>
+                </div>
+
+                {/* Custom Photo Avatar Upload Box */}
+                <label className="flex items-center gap-2.5 p-2 rounded-xl bg-[#05120e] border border-dashed border-[#2c5c4b] hover:border-[#d4e82a] cursor-pointer transition">
+                  {customAvatarUrl ? (
+                    // eslint-disable-next-line @next/next/next/no-img-element, @next/next/no-img-element
+                    <img
+                      src={customAvatarUrl}
+                      alt="Custom Avatar"
+                      className="w-8 h-8 rounded-full object-cover border border-[#d4e82a] flex-shrink-0"
+                    />
+                  ) : (
+                    <div className="w-8 h-8 rounded-full bg-[#0d241c] border border-[#1f4438] flex items-center justify-center text-sm flex-shrink-0">
+                      📸
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[11px] font-bold text-white truncate">
+                      {customAvatarUrl ? "নিজের ছবি বদলাও (Custom Avatar)" : "নিজের ছবি দিয়ে Custom Avatar"}
+                    </div>
+                    <div className="text-[9px] text-slate-400">
+                      যেকোনো ছবি দিলে অটো গোল অ্যাভাটার হবে
+                    </div>
+                  </div>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleCustomAvatarUpload}
+                    className="hidden"
+                  />
                 </label>
+
                 <div className="grid grid-cols-3 gap-1.5">
                   {VISUAL_CHARACTERS.map((ch) => {
                     const active = (selectedScene.character || "creator") === ch.id;
@@ -936,7 +1061,7 @@ export default function CapCutEditorWorkspace({
 
           {/* Track Container with Live Vertical Playhead Line */}
           <div className="space-y-1.5 relative">
-            {/* TRACK 1: VIDEO / SCENE CLIPS */}
+            {/* TRACK 1: VIDEO / SCENE CLIPS (Double-click to edit headline inline) */}
             <div className="flex items-center gap-2">
               <div className="w-24 flex-shrink-0 text-[10px] font-bold text-slate-300 bg-[#05120e] border border-[#163329] rounded-lg px-2 py-2.5 truncate">
                 🎬 ভিডিও ({scenes.length})
@@ -945,17 +1070,24 @@ export default function CapCutEditorWorkspace({
                 {sceneTimeline.map(({ scene, start }, idx) => {
                   const pct = totalDuration > 0 ? Math.max(8, (scene.duration / totalDuration) * 100) : 25;
                   const isSel = scene.id === selectedScene?.id;
+                  const isEditingThis = editingClipSceneId === scene.id;
                   const tplMeta = TEMPLATE_CATALOG.find((t) => t.id === scene.template);
                   return (
-                    <button
+                    <div
                       key={scene.id}
-                      type="button"
-                      style={{ flexBasis: `${pct}%`, minWidth: "92px" }}
+                      style={{ flexBasis: `${pct}%`, minWidth: "104px" }}
                       onClick={() => {
                         setSelectedSceneId(scene.id);
                         handleScrub(start + 0.45);
                       }}
-                      className={`text-left px-2.5 py-1.5 rounded-lg border transition overflow-hidden ${
+                      onDoubleClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedSceneId(scene.id);
+                        setEditingClipSceneId(scene.id);
+                        setEditingClipDraft(scene.headline);
+                      }}
+                      title="ডাবল-ক্লিক করে হেডলাইন এডিট করো"
+                      className={`text-left px-2.5 py-1.5 rounded-lg border transition overflow-hidden cursor-pointer ${
                         isSel
                           ? "bg-[#194032] border-[#d4e82a] shadow-[0_0_0_1px_#d4e82a]"
                           : "bg-[#0d241c] border-[#1f4438] hover:border-[#346958]"
@@ -967,10 +1099,37 @@ export default function CapCutEditorWorkspace({
                         </span>
                         <span className="font-mono text-slate-400">{scene.duration}s</span>
                       </div>
-                      <div className="text-[10px] font-semibold text-white truncate mt-0.5">
-                        {scene.headline}
-                      </div>
-                    </button>
+                      {isEditingThis ? (
+                        <input
+                          type="text"
+                          autoFocus
+                          value={editingClipDraft}
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={(e) => setEditingClipDraft(e.target.value)}
+                          onBlur={() => {
+                            if (editingClipDraft.trim()) {
+                              updateSceneHeadlineById(scene.id, editingClipDraft.trim());
+                            }
+                            setEditingClipSceneId(null);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              if (editingClipDraft.trim()) {
+                                updateSceneHeadlineById(scene.id, editingClipDraft.trim());
+                              }
+                              setEditingClipSceneId(null);
+                            } else if (e.key === "Escape") {
+                              setEditingClipSceneId(null);
+                            }
+                          }}
+                          className="w-full mt-0.5 bg-[#040d0a] border border-[#d4e82a] rounded px-1.5 py-0.5 text-[10px] font-bold text-white focus:outline-none"
+                        />
+                      ) : (
+                        <div className="text-[10px] font-semibold text-white truncate mt-0.5">
+                          {scene.headline}
+                        </div>
+                      )}
+                    </div>
                   );
                 })}
                 {/* Playhead Needle */}
@@ -996,7 +1155,7 @@ export default function CapCutEditorWorkspace({
                     <button
                       key={`fx-${scene.id}`}
                       type="button"
-                      style={{ flexBasis: `${pct}%`, minWidth: "92px" }}
+                      style={{ flexBasis: `${pct}%`, minWidth: "104px" }}
                       onClick={() => {
                         setSelectedSceneId(scene.id);
                         setLeftTab("text");
@@ -1019,7 +1178,7 @@ export default function CapCutEditorWorkspace({
               </div>
             </div>
 
-            {/* TRACK 3: CAPTIONS / SUBTITLES TRACK */}
+            {/* TRACK 3: CAPTIONS / SUBTITLES TRACK (Double-click ANY clip to edit subtitle text!) */}
             <div className="flex items-center gap-2">
               <div className="w-24 flex-shrink-0 text-[10px] font-bold text-sky-300 bg-[#05120e] border border-[#163329] rounded-lg px-2 py-2 truncate">
                 💬 সাবটাইটেল
@@ -1035,19 +1194,53 @@ export default function CapCutEditorWorkspace({
                     scene.spokenWords && scene.spokenWords.length > 0
                       ? scene.spokenWords.map((w) => w.word).join(" ")
                       : scene.headline;
+                  const isEditingSub = editingSubSceneId === scene.id;
                   return (
-                    <button
+                    <div
                       key={`cap-${scene.id}`}
-                      type="button"
-                      style={{ flexBasis: `${pct}%`, minWidth: "92px" }}
+                      style={{ flexBasis: `${pct}%`, minWidth: "104px" }}
                       onClick={() => {
                         setSelectedSceneId(scene.id);
                         handleScrub(start + 0.45);
                       }}
-                      className="px-2 py-1 rounded-md bg-sky-950/40 border border-sky-500/30 text-[10px] text-sky-200 truncate text-left"
+                      onDoubleClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedSceneId(scene.id);
+                        setEditingSubSceneId(scene.id);
+                        setEditingSubDraft(txt);
+                      }}
+                      title="ডাবল-ক্লিক করে সাবটাইটেল এডিট করো (Enter = সেভ)"
+                      className={`px-2 py-1 rounded-md border text-[10px] text-left cursor-text transition ${
+                        isEditingSub
+                          ? "bg-sky-900/70 border-[#d4e82a] text-white"
+                          : "bg-sky-950/40 hover:bg-sky-950/70 border-sky-500/30 hover:border-sky-400/70 text-sky-200 truncate"
+                      }`}
                     >
-                      {txt}
-                    </button>
+                      {isEditingSub ? (
+                        <input
+                          type="text"
+                          autoFocus
+                          value={editingSubDraft}
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={(e) => setEditingSubDraft(e.target.value)}
+                          onBlur={() => {
+                            updateSceneSubtitleText(scene.id, editingSubDraft);
+                            setEditingSubSceneId(null);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              updateSceneSubtitleText(scene.id, editingSubDraft);
+                              setEditingSubSceneId(null);
+                            } else if (e.key === "Escape") {
+                              setEditingSubSceneId(null);
+                            }
+                          }}
+                          className="w-full bg-[#040d0a] border border-sky-400 rounded px-1.5 py-0.5 text-[10px] text-white focus:outline-none"
+                        />
+                      ) : (
+                        txt
+                      )}
+                    </div>
                   );
                 })}
                 <div

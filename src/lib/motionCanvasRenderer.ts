@@ -411,6 +411,7 @@ export interface RenderFrameParams {
   theme: StudioTheme;
   brandWatermark?: string;
   sceneImage?: HTMLImageElement | null;
+  customAvatarImage?: HTMLImageElement | null;
   showCaptions?: boolean;
 }
 
@@ -456,6 +457,7 @@ function drawAmbientVisualSparkles(
 function drawVisualCharacterBadge(params: {
   ctx: CanvasRenderingContext2D;
   character: VisualCharacterType;
+  customAvatarImage?: HTMLImageElement | null;
   mood?: CharacterMood;
   isSpeaking?: boolean;
   emoji: string;
@@ -470,6 +472,7 @@ function drawVisualCharacterBadge(params: {
   const {
     ctx,
     character,
+    customAvatarImage,
     mood = "explaining",
     isSpeaking = false,
     emoji,
@@ -763,6 +766,41 @@ function drawVisualCharacterBadge(params: {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("⭐", 0, -6 * scale);
+  } else if (character === "custom" && customAvatarImage && customAvatarImage.complete && customAvatarImage.naturalWidth > 0) {
+    // Center-cropped circular Custom Photo Avatar (user's own picture/logo!)
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, 0, radius - 3 * scale, 0, Math.PI * 2);
+    ctx.clip();
+
+    const imgW = customAvatarImage.naturalWidth;
+    const imgH = customAvatarImage.naturalHeight;
+    const minSide = Math.min(imgW, imgH);
+    const sx = (imgW - minSide) / 2;
+    const sy = (imgH - minSide) / 2;
+    const d = (radius - 3 * scale) * 2;
+    ctx.drawImage(customAvatarImage, sx, sy, minSide, minSide, -d / 2, -d / 2, d, d);
+
+    // Subtle bottom dark gradient + live speaking equalizer bars when voice is active
+    if (isSpeaking) {
+      const barBg = ctx.createLinearGradient(0, radius * 0.2, 0, radius);
+      barBg.addColorStop(0, "rgba(0,0,0,0)");
+      barBg.addColorStop(1, "rgba(0,0,0,0.72)");
+      ctx.fillStyle = barBg;
+      ctx.fillRect(-radius, radius * 0.15, radius * 2, radius);
+
+      const bars = 5;
+      const bw = 3.4 * scale;
+      const bgap = 3 * scale;
+      const startX = -((bars - 1) * (bw + bgap)) / 2;
+      ctx.fillStyle = moodRingColor;
+      for (let b = 0; b < bars; b++) {
+        const bh = (4 + 9 * Math.abs(Math.sin(globalTime * 16 + b * 1.15))) * scale;
+        drawRoundedRect(ctx, startX + b * (bw + bgap) - bw / 2, radius * 0.62 - bh / 2, bw, bh, 2 * scale);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
   } else {
     // Emoji-only centerpiece
     ctx.font = `${Math.round(radius * 1.05)}px ${FONT_STACK}`;
@@ -803,6 +841,7 @@ export function renderMotionFrame({
   theme,
   brandWatermark,
   sceneImage,
+  customAvatarImage,
   showCaptions = true,
 }: RenderFrameParams) {
   const isPortrait = height > width;
@@ -849,6 +888,7 @@ export function renderMotionFrame({
     drawVisualCharacterBadge({
       ctx,
       character: activeCharacter,
+      customAvatarImage,
       mood: scene.characterMood || "explaining",
       isSpeaking: isSpeakingNow,
       emoji: activeEmoji,

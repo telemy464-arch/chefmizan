@@ -49,7 +49,8 @@ export type VisualCharacterType =
   | "creator"
   | "rocket"
   | "brain"
-  | "trophy";
+  | "trophy"
+  | "custom";
 
 export type CharacterMood =
   | "explaining"
@@ -96,6 +97,7 @@ export const VISUAL_CHARACTERS: {
 }[] = [
   { id: "creator", label: "Creator Host", icon: "🧑‍💻" },
   { id: "bot", label: "AI Robot", icon: "🤖" },
+  { id: "custom", label: "Custom Photo", icon: "🖼️" },
   { id: "rocket", label: "Rocket Boost", icon: "🚀" },
   { id: "brain", label: "Brain Spark", icon: "🧠" },
   { id: "trophy", label: "Winner Trophy", icon: "🏆" },

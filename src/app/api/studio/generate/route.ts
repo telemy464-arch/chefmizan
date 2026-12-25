@@ -48,6 +48,7 @@ const VALID_CHARACTERS = new Set<VisualCharacterType>([
   "rocket",
   "brain",
   "trophy",
+  "custom",
 ]);
 
 const VALID_MOODS = new Set<CharacterMood>([
@@ -65,6 +66,109 @@ function cleanEmotionTags(text: string): string {
 interface RawAIScene extends Partial<StudioScene> {
   startWord?: number;
   endWord?: number;
+}
+
+/**
+ * Resilient JSON parser for LLM responses:
+ * 1. Strips code fences & fixes common LLM JSON typos (trailing commas, missing commas between objects)
+ * 2. If the response was truncated mid-array, scans and recovers every complete scene object cleanly.
+ */
+function repairAndParseScenesJson(rawText: string): {
+  videoCharacter?: VisualCharacterType;
+  scenes: RawAIScene[];
+} | null {
+  const cleaned = rawText
+    .replace(/```json\s*/gi, "")
+    .replace(/```\s*/g, "")
+    .trim();
+
+  const tryParse = (candidate: string) => {
+    try {
+      const obj = JSON.parse(candidate) as {
+        videoCharacter?: VisualCharacterType;
+        scenes?: RawAIScene[];
+      };
+      if (Array.isArray(obj?.scenes) && obj.scenes.length > 0) {
+        return { videoCharacter: obj.videoCharacter, scenes: obj.scenes };
+      }
+    } catch {
+      // fall through to repair
+    }
+    return null;
+  };
+
+  // Attempt 1: direct match
+  const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
+  if (jsonMatch) {
+    const direct = tryParse(jsonMatch[0]);
+    if (direct) return direct;
+
+    // Attempt 2: repair trailing commas, missing commas between objects/props, and smart quotes
+    const repaired = jsonMatch[0]
+      .replace(/[\u201C\u201D]/g, '"')
+      .replace(/,\s*([}\]])/g, "$1")
+      .replace(/\}\s*\{/g, "},{")
+      .replace(/"\s*\n\s*"/g, '",\n"');
+
+    const parsedRepaired = tryParse(repaired);
+    if (parsedRepaired) return parsedRepaired;
+  }
+
+  // Attempt 3: brace-balanced extraction of every complete scene object inside "scenes": [...]
+  const scenesIdx = cleaned.indexOf('"scenes"');
+  const startScan = scenesIdx >= 0 ? cleaned.indexOf("[", scenesIdx) : cleaned.indexOf("[");
+  if (startScan === -1) return null;
+
+  const recovered: RawAIScene[] = [];
+  let inString = false;
+  let escapeNext = false;
+  let depth = 0;
+  let objStart = -1;
+
+  for (let i = startScan + 1; i < cleaned.length; i++) {
+    const ch = cleaned[i];
+    if (escapeNext) {
+      escapeNext = false;
+      continue;
+    }
+    if (ch === "\\" && inString) {
+      escapeNext = true;
+      continue;
+    }
+    if (ch === '"') {
+      inString = !inString;
+      continue;
+    }
+    if (inString) continue;
+
+    if (ch === "{") {
+      if (depth === 0) objStart = i;
+      depth++;
+    } else if (ch === "}") {
+      depth--;
+      if (depth === 0 && objStart !== -1) {
+        const chunk = cleaned
+          .slice(objStart, i + 1)
+          .replace(/,\s*([}\]])/g, "$1");
+        try {
+          const item = JSON.parse(chunk) as RawAIScene;
+          if (item && typeof item === "object" && (item.headline || item.template)) {
+            recovered.push(item);
+          }
+        } catch {
+          // skip malformed individual object
+        }
+        objStart = -1;
+      }
+    }
+  }
+
+  if (recovered.length === 0) return null;
+  const charMatch = cleaned.match(/"videoCharacter"\s*:\s*"([^"]+)"/);
+  return {
+    videoCharacter: charMatch?.[1] as VisualCharacterType | undefined,
+    scenes: recovered,
+  };
 }
 
 export async function POST(request: Request) {
@@ -206,8 +310,8 @@ Return ONLY valid raw JSON (no markdown fences, no commentary):
             { role: "system", content: systemPrompt },
             { role: "user", content: userContent },
           ],
-          max_tokens: 3200,
-          temperature: 0.35,
+          max_tokens: 4096,
+          temperature: 0.3,
         }),
       });
       lastStatus = cfRes.status;
@@ -240,21 +344,10 @@ Return ONLY valid raw JSON (no markdown fences, no commentary):
       Math.round((estPromptTokens / 1000) * 28 + (estCompletionTokens / 1000) * 82)
     );
 
-    const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
+    const parsed = repairAndParseScenesJson(rawText);
+    if (!parsed || !Array.isArray(parsed.scenes) || parsed.scenes.length === 0) {
       return NextResponse.json(
         { success: false, message: "AI returned an unexpected format. Please try again." },
-        { status: 502 }
-      );
-    }
-
-    const parsed = JSON.parse(jsonMatch[0]) as {
-      videoCharacter?: VisualCharacterType;
-      scenes?: RawAIScene[];
-    };
-    if (!Array.isArray(parsed.scenes) || parsed.scenes.length === 0) {
-      return NextResponse.json(
-        { success: false, message: "AI did not return any scenes. Please retry." },
         { status: 502 }
       );
     }
